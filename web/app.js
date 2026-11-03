@@ -51,7 +51,7 @@ function dominio(u) {
 function normal(s) { return String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase(); }
 function ctVacio() {
   return { datos: null, cargando: false, texto: "", pendientes: [], sinLinkedin: [], leyendo: false,
-           pais: leerLocal("ct-pais", "Ecuador"), vista: "actual", lotes: [], loteAbierto: null, dlgLote: null,
+           pais: leerLocal("ct-pais", "Ecuador"), paisContactos: leerLocal("ct-pais-contactos", "Ecuador"), vista: "actual", lotes: [], loteAbierto: null, dlgLote: null,
            abierto: null, marcados: [], buscando: "", confirmando: false, q: "", soloRec: true, elegir: null, guardado: "",
            exportSel: null, copiando: false, ajustes: { tope_dia: 100, solo_admin: false, precio_credito: 0 } };
 }
@@ -635,6 +635,7 @@ document.addEventListener("alpine:init", () => {
       } catch (e) { this.avisar(e.message, true); }
       finally { this.ct.cargando = false; }
     },
+    elegirPaisContactosCt() { guardarLocal("ct-pais-contactos", this.ct.paisContactos); },
     elegirPaisCt() {
       guardarLocal("ct-pais", this.ct.pais);
       this.ct.pendientes.forEach(e => { e._opciones = null; e._error = ""; });
@@ -664,7 +665,7 @@ document.addEventListener("alpine:init", () => {
       this.ct.buscando = this.ctClave(e);
       e._error = "";
       try {
-        const datos = { razon_social: e.razon_social, ruc: e.ruc || "", pais: this.ct.pais || "", web: e.web || "",
+        const datos = { razon_social: e.razon_social, ruc: e.ruc || "", pais: this.ct.pais || "", pais_contactos: this.ct.paisContactos || "", web: e.web || "",
                         linkedin: e.linkedin || "", nombre_busqueda: e.nombre_busqueda || "", nombres: e.nombres || [], forzar };
         if (org) Object.assign(datos, { org_id: org.id, org_nombre: org.nombre || "", org_dominio: org.dominio || "", org_linkedin: org.linkedin || "" });
         const r = await api("/api/contactos/buscar", { metodo: "POST", datos });
@@ -798,9 +799,12 @@ document.addEventListener("alpine:init", () => {
     async buscarDeNuevoCt() {
       const a = this.ct.abierto; if (!a) return;
       if (!confirm("Se vuelve a consultar Apollo para esta empresa (no gasta créditos de correo). Se pierde la selección actual. ¿Seguir?")) return;
-      const pais = this.ct.pais; this.ct.pais = "pais" in a.empresa ? a.empresa.pais : pais;   // con el país con que se buscó
+      // con los países con que se buscó la primera vez
+      const pais = this.ct.pais, paisC = this.ct.paisContactos;
+      this.ct.pais = "pais" in a.empresa ? a.empresa.pais : pais;
+      this.ct.paisContactos = "pais_contactos" in a.empresa ? a.empresa.pais_contactos : "";
       try { await this.buscarEmpresaCt({ ...a.empresa }, { forzar: true, org: a.empresa.org_elegida || null }); }
-      finally { this.ct.pais = pais; }
+      finally { this.ct.pais = pais; this.ct.paisContactos = paisC; }
     },
     async borrarCt(r) {
       const txt = r.estado === "confirmada" ? "Se quita del archivo final con sus contactos (los créditos ya gastados no se recuperan)." : "Se quita de la lista; puedes volver a buscarla después.";
