@@ -187,8 +187,30 @@ def mismo_pais(a: str, b: str) -> bool:
 # Dominios compartidos por muchas organizaciones: con ellos Apollo traería gente de otras entidades,
 # así que esas empresas se buscan por nombre.
 _GENERICOS = ("gob.ec", "gob.pe", "gov.co", "gob.cl", "gov", "facebook.com", "instagram.com", "twitter.com", "x.com",
-              "google.com", "wikipedia.org", "wixsite.com", "blogspot.com", "wordpress.com", "linktr.ee")
+              "google.com", "wikipedia.org", "wixsite.com", "blogspot.com", "wordpress.com", "linktr.ee",
+              "apollo.io")
 _NO_NOMBRE = {"ruc", "nit", "rut", "activo", "bussines number", "business number", "vat / tax number"}
+
+
+# Enlaces de Apollo: la ficha de una empresa (…/#/organizations/<id>) o de una persona (…/#/people/<id>).
+_APOLLO_URL = re.compile(r"apollo\.io/\S*?(organizations|companies|accounts|people|contacts)/([0-9a-f]{20,32})", re.I)
+
+
+def enlace_apollo(texto: str) -> tuple[str, str]:
+    """(«organizations» | «accounts» | «people» | …, id) si el texto trae un enlace de Apollo; si no, ("", "")."""
+    m = _APOLLO_URL.search(texto or "")
+    if not m:
+        return "", ""
+    tipo = m.group(1).lower()
+    return ("organizations" if tipo == "companies" else tipo), m.group(2).lower()
+
+
+def url_org_apollo(org_id: str) -> str:
+    return f"https://app.apollo.io/#/organizations/{org_id}" if org_id else ""
+
+
+def url_persona_apollo(persona_id: str) -> str:
+    return f"https://app.apollo.io/#/people/{persona_id}" if persona_id else ""
 
 
 def dominio_de(valor: str) -> str:
@@ -280,7 +302,7 @@ def leer_empresas(texto: str, maximo: int = 100) -> tuple[list[dict], list[str]]
             ruc = f[i_id].replace(" ", "") if i_id is not None else ""
             textos = [c for c in f if c and not _ID.match(c.replace(" ", "")) and not re.match(r"^[\d.,/-]+$", c)
                       and norm(c) not in _NO_NOMBRE and norm(c) not in _PAISES and "linkedin" not in c.lower()
-                      and not dominio_de(c)]
+                      and not dominio_de(c) and not re.match(r"^https?://", c, re.I)]
             siguiente = f[i_id + 1] if i_id is not None and i_id + 1 < len(f) else ""
             razon = siguiente if siguiente in textos else (textos[0] if textos else "")
             pais = next((_PAISES[norm(c)] for c in f if norm(c) in _PAISES), "")
@@ -297,7 +319,8 @@ def leer_empresas(texto: str, maximo: int = 100) -> tuple[list[dict], list[str]]
         if not linkedin:
             omitidas.append(razon)
         empresas.append({"razon_social": razon, "ruc": ruc[:40], "pais": pais[:80], "web": web,
-                         "linkedin": linkedin[:300], "nombre_busqueda": "",
+                         "linkedin": linkedin[:300],
+                         "nombre_busqueda": next((c.strip() for c in f if enlace_apollo(c)[0] == "organizations"), ""),
                          "nombres": _nombres_alternos(f, comercial, razon)})
         if len(empresas) >= maximo:
             break
@@ -336,7 +359,8 @@ def variantes_nombre(empresa: dict) -> list[str]:
         n = " ".join(str(n or "").split()).strip(" .,-|")
         if len(n) >= 3 and norm(n) not in {norm(x) for x in out}:
             out.append(n)
-    agregar(empresa.get("nombre_busqueda"))
+    if not enlace_apollo(empresa.get("nombre_busqueda", ""))[0]:
+        agregar(empresa.get("nombre_busqueda"))
     for n in empresa.get("nombres") or []:          # LinkedIn, título de la web, nombre comercial
         agregar(sin_sufijos(n))
     slug = slug_linkedin(empresa.get("linkedin", ""))
@@ -495,9 +519,11 @@ class Apollo:
             total = int(r.get("total_entries") or (r.get("pagination") or {}).get("total_entries") or 0)
             for p in lote:
                 if p.get("id"):
+                    org = p.get("organization") if isinstance(p.get("organization"), dict) else {}
                     out.append({"id": str(p["id"]), "first_name": p.get("first_name") or "",
                                 "cargo": " ".join(str(p.get("title") or "").split()),
-                                "empresa_apollo": empresa_de_persona(p)})
+                                "empresa_apollo": empresa_de_persona(p),
+                                "org_id": str(p.get("organization_id") or org.get("id") or "")})
             if len(lote) < POR_PAGINA or (total and len(out) >= total):
                 break
         return out, max(total, len(out))

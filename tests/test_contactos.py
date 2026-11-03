@@ -51,6 +51,7 @@ class FakeApollo:
                 if any(w in ap.norm(o["nombre"]) for w in t.split() if len(w) > 3)]
 
     def buscar_personas(self, *, dominio="", org_id=""):
+        self.ultima_busqueda = {"dominio": dominio, "org_id": org_id}
         return [{"id": f"p{i}", "first_name": f"Nombre{i}", "cargo": c, "empresa_apollo": "Acme"}
                 for i, c in enumerate(CARGOS)], len(CARGOS)
 
@@ -248,7 +249,8 @@ def test_cliente_apollo_mensajes(monkeypatch):
     ses = Ses([Resp(200, {"people": [{"id": 1, "first_name": "Ana", "title": " Jefe  de Calidad ",
                                        "organization": {"name": "Acme"}}], "total_entries": 1})])
     personas, total = ap.Apollo("k", sesion=ses).buscar_personas(dominio="a.com")
-    assert personas == [{"id": "1", "first_name": "Ana", "cargo": "Jefe de Calidad", "empresa_apollo": "Acme"}]
+    assert personas == [{"id": "1", "first_name": "Ana", "cargo": "Jefe de Calidad", "empresa_apollo": "Acme",
+                         "org_id": ""}]
     assert ses.cuerpos[0][1]["contact_email_status"] == ["verified"] and "person_locations" not in ses.cuerpos[0][1]
     ses = Ses([Resp(200, {"matches": [{"id": "1", "first_name": "Ana", "last_name": "Ríos", "name": "Ana Ríos",
                                        "email": "a@acme.com", "email_status": "verified",
@@ -377,3 +379,32 @@ def test_terminar_grupo_historial_y_devolver(entorno):
     assert c.post(f"/api/contactos/{a['id']}/restaurar", headers=H).json()["lote"] is None
     assert c.get("/api/contactos-lotes").json()["lotes"] == []                          # el grupo vacío se borra
     assert len(c.get("/api/contactos").json()["empresas"]) == 2
+
+
+def test_enlace_de_apollo_va_directo_a_la_empresa(entorno):
+    c, db, fa = entorno
+    oid = "5e66b6381e05b4008c8331b8"
+    assert ap.enlace_apollo(f"https://app.apollo.io/#/organizations/{oid}?x=1") == ("organizations", oid)
+    assert ap.enlace_apollo("https://app.apollo.io/#/people/64a1b2c3d4e5f60718293a4b")[0] == "people"
+    assert ap.dominio_de("https://app.apollo.io/#/organizations/" + oid) == ""
+    antes = fa.org_busquedas
+    r = buscar(c, razon_social="CEMENTOS ANDINOS S.A.", ruc="1790000000088", web="",
+               nombre_busqueda=f"https://app.apollo.io/#/organizations/{oid}")
+    assert fa.org_busquedas == antes and fa.ultima_busqueda["org_id"] == oid       # sin buscar por nombre
+    assert r["org"] == "Por enlace de Apollo" and r["org_info"]["id"] == oid and r["org_info"]["nombre"] == "Acme"
+    res = c.post("/api/contactos/buscar", json={"razon_social": "OTRA", "ruc": "1790000000089",
+                                                "nombre_busqueda": "https://app.apollo.io/#/accounts/" + oid}, headers=H)
+    assert res.status_code == 400 and "/organizations/" in res.json()["detail"]
+
+
+def test_enlace_de_apollo_al_pegar_y_cualquier_pais(entorno):
+    c, db, fa = entorno
+    texto = "Razón social\tRUC\tApollo\nACME S.A.\t1790000000001\thttps://app.apollo.io/#/organizations/5e66b6381e05b4008c8331b8"
+    e = ap.leer_empresas(texto)[0][0]
+    assert e["nombre_busqueda"].endswith("5e66b6381e05b4008c8331b8") and e["web"] == ""
+    fa.paises = []
+    res = c.post("/api/contactos/buscar", json={"razon_social": "CEMENTOS ANDINOS S.A.", "ruc": "1790000000077",
+                                                "pais": ""}, headers=H).json()
+    assert set(fa.paises) == {""}                                     # sin filtro de país
+    # sin país hay dos «Cementos Andinos» (Colombia y Ecuador): se pide elegir
+    assert res["elegir"] is True and {o["id"] for o in res["opciones"]} == {"co1", "ec1"}

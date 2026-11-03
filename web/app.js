@@ -778,7 +778,7 @@ document.addEventListener("alpine:init", () => {
     async buscarDeNuevoCt() {
       const a = this.ct.abierto; if (!a) return;
       if (!confirm("Se vuelve a consultar Apollo para esta empresa (no gasta créditos de correo). Se pierde la selección actual. ¿Seguir?")) return;
-      const pais = this.ct.pais; this.ct.pais = a.empresa.pais || pais;    // con el país con que se buscó
+      const pais = this.ct.pais; this.ct.pais = "pais" in a.empresa ? a.empresa.pais : pais;   // con el país con que se buscó
       try { await this.buscarEmpresaCt({ ...a.empresa }, { forzar: true, org: a.empresa.org_elegida || null }); }
       finally { this.ct.pais = pais; }
     },
@@ -796,6 +796,16 @@ document.addEventListener("alpine:init", () => {
     },
     get ctConfirmadas() { return this.ctEmpresas.filter(e => e.estado === "confirmada"); },
     ctExport(id) { return (this.ct.exportSel || []).includes(id); },
+    get ctTodasExport() { return this.ctConfirmadas.length > 0 && this.ctConfirmadas.every(e => this.ctExport(e.id)); },
+    get ctAlgunaExport() { return this.ctConfirmadas.some(e => this.ctExport(e.id)); },
+    ctMarcarTodasExport(marcar) {
+      const ids = this.ctConfirmadas.map(e => e.id);
+      if (marcar === undefined) marcar = !this.ctTodasExport;
+      this.ct.exportSel = marcar ? [...new Set([...(this.ct.exportSel || []), ...ids])] : (this.ct.exportSel || []).filter(x => !ids.includes(x));
+    },
+    get ctTextoPais() { return this.ct.pais ? "solo entre las de " + this.ct.pais : "en cualquier país"; },
+    urlOrgApollo(id) { return id ? `https://app.apollo.io/#/organizations/${encodeURIComponent(id)}` : null; },
+    urlPersonaApollo(id) { return id ? `https://app.apollo.io/#/people/${encodeURIComponent(id)}` : null; },
     ctToggleExport(id) { this.ct.exportSel = this.ctExport(id) ? this.ct.exportSel.filter(x => x !== id) : [...(this.ct.exportSel || []), id]; },
     get ctResumenExport() {
       const n = this.ctFilasExport, e = this.ctConfirmadas.filter(x => this.ctExport(x.id)).length;
@@ -839,7 +849,8 @@ document.addEventListener("alpine:init", () => {
     get ctNombreLoteDefecto() {
       const paises = this.ctEmpresas.map(e => e.empresa?.pais).filter(Boolean);
       const pais = paises.sort((a, b) => paises.filter(x => x === b).length - paises.filter(x => x === a).length)[0] || this.ct.pais;
-      return `${pais} · ${new Date().toLocaleDateString("es-CO", { day: "2-digit", month: "2-digit", year: "numeric" })}`;
+      const hoy = new Date().toLocaleDateString("es-CO", { day: "2-digit", month: "2-digit", year: "numeric" });
+      return pais ? `${pais} · ${hoy}` : `Grupo del ${hoy}`;
     },
     abrirTerminar() {
       const e = this.ctEmpresas, conf = e.filter(x => x.estado === "confirmada");

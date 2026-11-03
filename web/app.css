@@ -477,3 +477,6 @@ table.simple select.ct-role { min-width: 9.5rem; }
 .ct-pais { grid-auto-flow: column; align-items: center; gap: .5rem; font-weight: 600; }
 .ct-pais select { min-height: 38px; min-width: 9rem; }
 .ct-cab-acciones { display: flex; align-items: center; gap: .7rem; flex-wrap: wrap; }
+.ct-todas { display: inline-flex; align-items: center; gap: .35rem; cursor: pointer; font-weight: 600; }
+.ct-todas input { width: 18px; height: 18px; accent-color: var(--tinta); cursor: pointer; }
+.ct-todas input:disabled { cursor: not-allowed; opacity: .4; }
