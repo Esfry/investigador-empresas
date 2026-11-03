@@ -508,8 +508,13 @@
                 <template x-for="p in ct.datos?.paises || ['Ecuador']" :key="p"><option :value="p" x-text="p" :selected="p === ct.pais"></option></template>
                 <option value="" :selected="ct.pais === ''">Cualquier país (sin filtrar)</option>
               </select></label>
+            <label class="campo ct-pais">Contactos de
+              <select x-model="ct.paisContactos" @change="elegirPaisContactosCt()" aria-label="País de los contactos">
+                <template x-for="p in ct.datos?.paises || ['Ecuador']" :key="p"><option :value="p" x-text="p" :selected="p === ct.paisContactos"></option></template>
+                <option value="" :selected="ct.paisContactos === ''">Cualquier país (sin filtrar)</option>
+              </select></label>
           </div>
-          <p class="chico muted" style="margin:.3rem 0 .9rem; max-width:75ch">Pega las filas del perfilamiento tal como están en el Excel, con o sin encabezados. Cuando no hay sitio web, Apollo busca la empresa por nombre <b x-text="ctTextoPais"></b><span x-show="ct.pais">, para no confundirla con una parecida de otro país</span>. Los contactos pueden ser de cualquier país. Con el sitio web la encuentra exacta, y si en «Nombre en Apollo» pegas el enlace de la empresa en Apollo (<code>app.apollo.io/#/organizations/…</code>) va directo a ella.</p>
+          <p class="chico muted" style="margin:.3rem 0 .9rem; max-width:75ch">Pega las filas del perfilamiento tal como están en el Excel, con o sin encabezados. Cuando no hay sitio web, Apollo busca la empresa por nombre <b x-text="ctTextoPais"></b><span x-show="ct.pais">, para no confundirla con una parecida de otro país</span>. <span x-text="ct.paisContactos ? 'Solo trae personas que están en ' + ct.paisContactos + '.' : 'Trae personas de cualquier país.'"></span> Con el sitio web la encuentra exacta, y si en «Nombre en Apollo» pegas el enlace de la empresa en Apollo (<code>app.apollo.io/#/organizations/…</code>) va directo a ella.</p>
           <textarea x-model="ct.texto" @input="leerEmpresasLuego()" placeholder="Pega aquí las filas copiadas del Excel" aria-label="Filas del perfilamiento"></textarea>
           <p class="chico muted" style="margin-top:.5rem" x-show="ct.leyendo">Leyendo…</p>
           <div class="aviso info" style="margin-top:.7rem" x-show="ct.sinLinkedin.length">
@@ -668,7 +673,7 @@
         <button class="btn btn-plano" type="button" @click="cerrarContactos()" style="margin-bottom:.8rem"><svg aria-hidden="true"><use href="#i-atras"/></svg><span x-text="ct.loteAbierto ? 'Volver al grupo' : 'Volver a las empresas'"></span></button>
         <div class="cabecera">
           <div><h1 x-text="ct.abierto?.razon_social"></h1>
-            <p><span x-text="(ct.abierto?.ruc ? 'RUC ' + ct.abierto.ruc + ' · ' : '') + (ct.abierto?.empresa?.pais ? 'Empresa de ' + ct.abierto.empresa.pais + ' · ' : '') + `${ct.abierto?.total || 0} personas con correo verificado en Apollo.`"></span></p>
+            <p><span x-text="(ct.abierto?.ruc ? 'RUC ' + ct.abierto.ruc + ' · ' : '') + (ct.abierto?.empresa?.pais ? 'Empresa de ' + ct.abierto.empresa.pais + ' · ' : '') + `${ct.abierto?.total || 0} personas con correo verificado en Apollo` + (ct.abierto?.empresa?.pais_contactos ? ` que están en ${ct.abierto.empresa.pais_contactos}.` : ' (de cualquier país).')"></span></p>
             <div class="ct-org" x-show="ct.abierto">
               <span class="muted">En Apollo es</span>
               <b x-text="ct.abierto?.org_info?.nombre || '(sin nombre)'"></b>

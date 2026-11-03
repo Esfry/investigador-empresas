@@ -504,9 +504,12 @@ class Apollo:
                         "empleados": o.get("estimated_num_employees") or ""})
         return out
 
-    def buscar_personas(self, *, dominio: str = "", org_id: str = "") -> tuple[list[dict], int]:
-        """Personas con correo verificado de la empresa, en cualquier país. No gasta créditos."""
+    def buscar_personas(self, *, dominio: str = "", org_id: str = "", pais: str = "") -> tuple[list[dict], int]:
+        """Personas con correo verificado de la empresa; con `pais`, solo las que viven en ese país.
+        No gasta créditos."""
         cuerpo = {"contact_email_status": ["verified"], "per_page": POR_PAGINA}
+        if pais:
+            cuerpo["person_locations"] = [pais_apollo(pais)]
         if dominio:
             cuerpo["q_organization_domains_list"] = [dominio]
         else:

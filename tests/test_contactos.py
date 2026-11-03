@@ -50,8 +50,8 @@ class FakeApollo:
         return [dict({"pais": ""}, ubicacion="Quito", empleados=10, **o) for o in self.DIRECTORIO
                 if any(w in ap.norm(o["nombre"]) for w in t.split() if len(w) > 3)]
 
-    def buscar_personas(self, *, dominio="", org_id=""):
-        self.ultima_busqueda = {"dominio": dominio, "org_id": org_id}
+    def buscar_personas(self, *, dominio="", org_id="", pais=""):
+        self.ultima_busqueda = {"dominio": dominio, "org_id": org_id, "pais": pais}
         return [{"id": f"p{i}", "first_name": f"Nombre{i}", "cargo": c, "empresa_apollo": "Acme"}
                 for i, c in enumerate(CARGOS)], len(CARGOS)
 
@@ -408,3 +408,25 @@ def test_enlace_de_apollo_al_pegar_y_cualquier_pais(entorno):
     assert set(fa.paises) == {""}                                     # sin filtro de país
     # sin país hay dos «Cementos Andinos» (Colombia y Ecuador): se pide elegir
     assert res["elegir"] is True and {o["id"] for o in res["opciones"]} == {"co1", "ec1"}
+
+
+def test_pais_de_los_contactos(entorno):
+    c, db, fa = entorno
+    buscar(c, pais="Ecuador", pais_contactos="Perú")
+    assert fa.ultima_busqueda["pais"] == "Perú"
+    lote = c.post("/api/contactos/archivar", json={}, headers=H).json()
+    # la misma empresa con otro país de contactos: no se trae del historial, se busca de nuevo
+    r = buscar(c, pais="Ecuador", pais_contactos="Ecuador")
+    assert "copiada_de" not in r and fa.ultima_busqueda["pais"] == "Ecuador" and r["empresa"]["pais_contactos"] == "Ecuador"
+
+
+def test_cliente_filtra_personas_por_pais():
+    class Ses:
+        def __init__(self): self.cuerpos = []
+        def post(self, url, json, timeout, headers):
+            self.cuerpos.append(json)
+            return type("R", (), {"status_code": 200, "text": "", "json": lambda s: {"people": [], "total_entries": 0}})()
+    ses = Ses()
+    ap.Apollo("k", sesion=ses).buscar_personas(dominio="a.com", pais="Perú")
+    ap.Apollo("k", sesion=ses).buscar_personas(dominio="a.com")
+    assert ses.cuerpos[0]["person_locations"] == ["Peru"] and "person_locations" not in ses.cuerpos[1]

@@ -141,7 +141,8 @@ class TextoEmpresas(BaseModel):
 class EmpresaContactos(BaseModel):
     razon_social: str = Field(min_length=1, max_length=200)
     ruc: str = Field(default="", max_length=40)
-    pais: str = Field(default="", max_length=80)
+    pais: str = Field(default="", max_length=80)               # país de la empresa (para encontrarla)
+    pais_contactos: str = Field(default="", max_length=80)     # país de las personas (vacío = cualquiera)
     web: str = Field(default="", max_length=300)
     linkedin: str = Field(default="", max_length=300)
     nombre_busqueda: str = Field(default="", max_length=200)
@@ -557,7 +558,8 @@ def create_app(settings: Settings | None = None, *, db: DB | None = None, llm=No
             # ya se trabajó en un grupo terminado: se trae de ahí, sin consultar Apollo, con la selección de
             # entonces (lo ya revelado no se vuelve a cobrar al confirmar)
             vieja = db.contactos_por_ruc(empresa["ruc"], empresa["razon_social"], archivadas=True)
-            if vieja:
+            # solo si se buscó con el mismo país de contactos; si no, se busca de nuevo (buscar es gratis)
+            if vieja and ap.mismo_pais(vieja["empresa"].get("pais_contactos", ""), empresa["pais_contactos"]):
                 sel = ([c["id"] for c in vieja["contactos"]] if vieja["estado"] == "confirmada"
                        else vieja.get("seleccion"))
                 id_ = uuid.uuid4().hex[:12]
@@ -598,7 +600,7 @@ def create_app(settings: Settings | None = None, *, db: DB | None = None, llm=No
                 org_txt = f"Por nombre: {org['nombre']}" + (f" ({org['dominio']})" if org.get("dominio") else "")
                 org_info = {k: org.get(k, "") for k in ("nombre", "dominio", "linkedin", "id")}
                 personas_kw = {"org_id": org["id"]}
-            personas, total = apollo.buscar_personas(**personas_kw)
+            personas, total = apollo.buscar_personas(**personas_kw, pais=empresa["pais_contactos"])
         except ap.ApolloError as exc:
             raise error_apollo(exc) from exc
         if not org_info["nombre"]:            # por sitio web: el nombre que más se repite entre las personas
