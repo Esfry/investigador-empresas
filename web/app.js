@@ -1,7 +1,10 @@
 /* Investigador de empresas — lógica de la página (Alpine.js). */
 
 // Debe coincidir con VERSION en server/main.py. Si no, el servidor sigue corriendo código viejo.
-const VERSION_WEB = "2.5";
+const VERSION_WEB = "2.6";
+// Huella de esta copia de la página (la pone el servidor en el enlace a app.js). Si el servidor publica
+// otra, la página abierta pide recargar.
+const BUILD_WEB = (() => { try { return new URL(document.currentScript.src).searchParams.get("v") || ""; } catch { return ""; } })();
 const COLORES = ["#0e4b5a", "#7a4e9e", "#a86b12", "#2f7d5b", "#a23b3b", "#3d5a99"];
 const CLAVE_PRINCIPAL = { perfil: "nombre", grupo: "nombre", infra: "nombre_infra" };
 // Cómo se titula cada grupo de campos en cada investigación.
@@ -61,7 +64,7 @@ document.addEventListener("alpine:init", () => {
   Alpine.data("app", () => ({
     // sesión
     cargando: true, perfiles: [], usuario: null, config: null, modelos: { modelo: "", modelo_verif: "" },
-    claveGemini: true, claveApollo: true, entrando: null, servidorViejo: false,
+    claveGemini: true, claveApollo: true, entrando: null, servidorViejo: false, versionNueva: false,
     // modo administrador (solo el perfil admin, con contraseña)
     admin: false, puedeAdmin: false, adminConfigurado: true,
     dlgAdmin: { abierto: false, clave: "", error: "", enviando: false },
@@ -85,6 +88,7 @@ document.addEventListener("alpine:init", () => {
       this.aplicarTema();
       try {
         const est = await api("/api/estado");
+        if (this.esOtraVersion(est)) { this.versionNueva = true; return; }
         if (est.version !== VERSION_WEB) {
           this.servidorViejo = true;
           return;
@@ -98,6 +102,22 @@ document.addEventListener("alpine:init", () => {
         this.cargando = false;
       }
       setInterval(() => { if (this.usuario) this.cargarConsumo(); }, 60000);
+      setInterval(() => this.revisarVersion(), 60000);
+      window.addEventListener("focus", () => this.revisarVersion());
+      try {                                 // lo que estaba pegado en Contactos antes de recargar
+        const texto = sessionStorage.getItem("ct-texto");
+        if (texto) { sessionStorage.removeItem("ct-texto"); this.ct.texto = texto; this.leerEmpresasCt(); }
+      } catch { /* sin almacenamiento */ }
+    },
+    esOtraVersion(est) { return !!(est.build && BUILD_WEB && est.build !== BUILD_WEB); },
+    async revisarVersion() {
+      if (this.versionNueva) return;
+      try { if (this.esOtraVersion(await api("/api/estado"))) this.versionNueva = true; }
+      catch { /* el servidor puede estar publicando: se revisa otra vez en un minuto */ }
+    },
+    recargar() {
+      try { if (this.ct.texto.trim()) sessionStorage.setItem("ct-texto", this.ct.texto); } catch { /* sin almacenamiento */ }
+      location.reload();
     },
 
     async cargarSesion() {

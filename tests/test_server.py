@@ -454,3 +454,10 @@ def test_un_excel_con_varias_investigaciones(entorno):
     assert wb["Infraestructura"].max_row == 1 + 6 and wb["Perfilamiento Empresa"].max_row == 2
     assert c.get("/api/exportar?ids=").status_code == 400
     assert c.get("/api/exportar?ids=noexiste").status_code == 404
+
+
+def test_la_pagina_lleva_la_huella_de_sus_archivos(entorno):
+    c, *_ = entorno
+    build = c.get("/api/estado").json()["build"]
+    html = c.get("/").text
+    assert len(build) == 12 and f"/static/app.js?v={build}" in html and f"/static/app.css?v={build}" in html

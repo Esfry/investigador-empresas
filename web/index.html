@@ -44,6 +44,23 @@
 
 <div class="cargando" x-show="cargando">Cargando…</div>
 
+<!-- Se publicó una versión nueva mientras la página estaba abierta: hay que recargar (obligatorio). -->
+<template x-if="versionNueva">
+  <div class="version-nueva" role="alertdialog" aria-modal="true" aria-labelledby="vn-tit" aria-describedby="vn-desc">
+    <div class="dialogo">
+      <div class="dialogo-cab">
+        <span class="glifo"><svg aria-hidden="true"><use href="#i-repetir"/></svg></span>
+        <div><h2 id="vn-tit">Hay una versión nueva de la página</h2>
+          <p class="chico muted" id="vn-desc">Recarga para seguir. Lo que ya buscaste, marcaste y confirmaste está guardado.</p></div>
+      </div>
+      <div class="acciones">
+        <button class="btn btn-tinta" type="button" @click="recargar()" x-init="$nextTick(() => $el.focus())">
+          <svg aria-hidden="true"><use href="#i-repetir"/></svg>Recargar ahora</button>
+      </div>
+    </div>
+  </div>
+</template>
+
 <!-- El servidor sigue con la versión anterior (no se reinició después de actualizar). -->
 <main class="ingreso" x-cloak x-show="!cargando && servidorViejo">
   <div class="ingreso-panel">

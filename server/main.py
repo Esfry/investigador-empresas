@@ -5,8 +5,10 @@ Hosting:  uvicorn server.main:app --host 0.0.0.0 --port $PORT
 """
 from __future__ import annotations
 
+import hashlib
 import json
 import logging
+import re
 import secrets
 import time
 import uuid
@@ -15,7 +17,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 from fastapi import Depends, FastAPI, HTTPException, Request
-from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse, Response
+from fastapi.responses import HTMLResponse, JSONResponse, PlainTextResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 from starlette.middleware.sessions import SessionMiddleware
@@ -42,7 +44,19 @@ DESTACADAS = {"perfil": LLM_KEYS_PERFIL + ["perfilamiento", "observaciones"],
 
 log = logging.getLogger("investigador")
 WEB = ROOT / "web"
-VERSION = "2.5"
+VERSION = "2.6"
+
+
+def huella_web() -> str:
+    """Huella de los archivos de la página: cambia sola cada vez que se publica algo nuevo.
+
+    Va en los enlaces a app.js y app.css (así el navegador nunca usa una copia vieja) y en /api/estado
+    (así la página abierta sabe que hay una versión nueva y pide recargar).
+    """
+    h = hashlib.sha1()
+    for nombre in ("index.html", "app.js", "app.css"):
+        h.update((WEB / nombre).read_bytes())
+    return h.hexdigest()[:12]
 
 INFO_BLOQUES = {
     "perfil": {"nombre": "Perfilamiento", "icono": "id",
@@ -179,6 +193,7 @@ def create_app(settings: Settings | None = None, *, db: DB | None = None, llm=No
     if not accesos.admin_configurado():
         log.warning("No hay contraseña de administrador: agrega CLAVE_ADMIN al .env para poder entrar en modo admin.")
 
+    build = huella_web()
     app = FastAPI(title="Investigador de empresas", version=VERSION, docs_url=None, redoc_url=None)
     app.state.cfg, app.state.db, app.state.cola, app.state.accesos = cfg, db, cola, accesos
     app.add_middleware(SessionMiddleware, secret_key=secreto, session_cookie="investigador",
@@ -246,7 +261,8 @@ def create_app(settings: Settings | None = None, *, db: DB | None = None, llm=No
     # ------------------------------------------------------------ acceso
     @app.get("/api/estado")
     def estado(request: Request):
-        return {"version": VERSION, "perfiles": accesos.estado_perfiles(), "clave_gemini": bool(cfg.gemini_api_key),
+        return {"version": VERSION, "build": build, "perfiles": accesos.estado_perfiles(),
+                "clave_gemini": bool(cfg.gemini_api_key),
                 "sesion": request.session.get("usuario") in cfg.usuarios}
 
     @app.post("/api/ingresar")
@@ -845,7 +861,8 @@ def create_app(settings: Settings | None = None, *, db: DB | None = None, llm=No
 
     @app.get("/", include_in_schema=False)
     def inicio():
-        return FileResponse(WEB / "index.html", headers={"Cache-Control": "no-cache"})
+        html = re.sub(r"(/static/app\.(?:css|js))\?v=[\w.-]+", rf"\1?v={build}", (WEB / "index.html").read_text("utf-8"))
+        return HTMLResponse(html, headers={"Cache-Control": "no-cache"})
 
     return app
 
