@@ -1,0 +1,28 @@
+# Publicación gratis en Render (https://render.com) — ver README, sección «Publicar en internet».
+services:
+  - type: web
+    name: investigador-empresas
+    runtime: python
+    plan: free
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn server.main:fabrica --factory --host 0.0.0.0 --port $PORT
+    healthCheckPath: /api/salud
+    envVars:
+      - key: GEMINI_API_KEY          # tu clave de Google AI Studio
+        sync: false
+      - key: DATABASE_URL            # la cadena de conexión de Neon (postgresql://...)
+        sync: false
+      - key: CLAVE_ADMIN             # contraseña del modo administrador (los demás entran sin contraseña)
+        sync: false
+      - key: TAVILY_API_KEY          # recomendado: DuckDuckGo suele bloquear a los servidores en la nube
+        sync: false
+      - key: APOLLO_API_KEY          # contactos: master key de Apollo
+        sync: false
+      - key: SECRET_KEY
+        generateValue: true
+      - key: USUARIOS
+        value: Esteban,Nicolas,Jorge,Persona 4
+      - key: ADMIN
+        value: Esteban
+      - key: GEMINI_MODEL
+        value: gemini-flash-lite-latest

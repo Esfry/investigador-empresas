@@ -1,0 +1,16 @@
+# Servidor web
+fastapi>=0.115
+uvicorn>=0.30
+itsdangerous>=2.1
+# Base de datos: SQLite en tu equipo, Postgres (Neon) en el hosting
+sqlalchemy>=2.0
+psycopg[binary]>=3.2
+# Investigación
+google-genai>=1.0
+ddgs>=9.0
+requests>=2.31
+beautifulsoup4>=4.12
+pypdf>=5.0
+python-dotenv>=1.0
+# Exportar a Excel
+openpyxl>=3.1

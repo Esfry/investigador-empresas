@@ -1,0 +1,15 @@
+# Claves y datos locales: nunca se suben
+.env
+data/
+_respaldo_29oct/
+contactos_apollo/
+*.xlsx
+*.db
+~$*
+
+# Entorno y temporales de Python
+.venv/
+venv/
+__pycache__/
+*.pyc
+.pytest_cache/

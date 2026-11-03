@@ -1,0 +1,1125 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Investigador de empresas</title>
+  <meta name="robots" content="noindex, nofollow">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230e4b5a'/%3E%3Cpath d='M9 8h9l5 5v11H9z' fill='none' stroke='white' stroke-width='2'/%3E%3Ccircle cx='15' cy='18' r='3' fill='none' stroke='white' stroke-width='2'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="/static/app.css?v=6">
+  <script defer src="/static/app.js?v=6"></script>
+  <script defer src="/static/vendor/alpine-3.17.4.min.js"></script>
+</head>
+<body x-data="app">
+
+<!-- iconos -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="i-marca" viewBox="0 0 32 32"><path d="M8 5h11l6 6v16H8z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M19 5v6h6" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="15" cy="18" r="3.6" fill="none" stroke="currentColor" stroke-width="2"/><path d="m17.6 20.6 3 3" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+    <symbol id="i-id" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="9" cy="11" r="2.2" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M5.8 16c.6-1.6 1.8-2.4 3.2-2.4s2.6.8 3.2 2.4M14.5 10h4M14.5 13.5h3" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
+    <symbol id="i-grupo" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="5" rx="1" fill="none" stroke="currentColor" stroke-width="1.8"/><rect x="2.5" y="16" width="6" height="5" rx="1" fill="none" stroke="currentColor" stroke-width="1.8"/><rect x="9" y="16" width="6" height="5" rx="1" fill="none" stroke="currentColor" stroke-width="1.8"/><rect x="15.5" y="16" width="6" height="5" rx="1" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M12 8v4M5.5 16v-4h13v4M12 12v4" fill="none" stroke="currentColor" stroke-width="1.8"/></symbol>
+    <symbol id="i-planta" viewBox="0 0 24 24"><path d="M3 21V11l5 3V11l5 3V5h3l1 6h4v10z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M7 17h2M12 17h2M17 17h1" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
+    <symbol id="i-nueva" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="m16 16 4.5 4.5M11 8v6M8 11h6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
+    <symbol id="i-contactos" viewBox="0 0 24 24"><circle cx="9" cy="8.5" r="3.2" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M3.5 19c.7-3 2.9-4.6 5.5-4.6s4.8 1.6 5.5 4.6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><path d="M15.5 6.5h5M15.5 10h5M17.5 13.5h3" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
+    <symbol id="i-historial" viewBox="0 0 24 24"><path d="M4 12a8 8 0 1 0 2.4-5.7M4 4v4h4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/><path d="M12 8v4l3 2" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
+    <symbol id="i-consumo" viewBox="0 0 24 24"><path d="M4 18a8 8 0 1 1 16 0" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><path d="m12 18 4-6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
+    <symbol id="i-ajustes" viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h4M12 17h8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><circle cx="16" cy="7" r="2.2" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="10" cy="17" r="2.2" fill="none" stroke="currentColor" stroke-width="1.8"/></symbol>
+    <symbol id="i-salir" viewBox="0 0 24 24"><path d="M10 5H5v14h5M14 8l4 4-4 4M18 12H9" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-flecha" viewBox="0 0 24 24"><path d="M5 12h14m-5-5 5 5-5 5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-atras" viewBox="0 0 24 24"><path d="M19 12H5m5-5-5 5 5 5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-copiar" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="2" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3" fill="none" stroke="currentColor" stroke-width="1.8"/></symbol>
+    <symbol id="i-bajar" viewBox="0 0 24 24"><path d="M12 4v11m-5-5 5 5 5-5M5 20h14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-ok" viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-alerta" viewBox="0 0 24 24"><path d="M12 4 2.8 20h18.4z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M12 10v4.5M12 17.3v.2" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></symbol>
+    <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+    <symbol id="i-escudo" viewBox="0 0 24 24"><path d="M12 3 5 6v5.5c0 4.3 2.9 7.9 7 9.5 4.1-1.6 7-5.2 7-9.5V6z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="m9 12 2.2 2.2L15.5 10" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-arriba" viewBox="0 0 24 24"><path d="m6 15 6-6 6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-abajo" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-tabla" viewBox="0 0 24 24"><rect x="3.5" y="4.5" width="17" height="15" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M3.5 9.5h17M3.5 14.5h17M9.5 9.5v10" fill="none" stroke="currentColor" stroke-width="1.8"/></symbol>
+    <symbol id="i-fichas" viewBox="0 0 24 24"><rect x="3.5" y="4" width="17" height="7" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.8"/><rect x="3.5" y="13" width="17" height="7" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M7 7.5h6M7 16.5h6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
+    <symbol id="i-repetir" viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.4-5.7M20 4v4h-4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-enlace" viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  </defs>
+</svg>
+
+<div class="cargando" x-show="cargando">Cargando…</div>
+
+<!-- El servidor sigue con la versión anterior (no se reinició después de actualizar). -->
+<main class="ingreso" x-cloak x-show="!cargando && servidorViejo">
+  <div class="ingreso-panel">
+    <div class="marca"><svg aria-hidden="true"><use href="#i-marca"/></svg>
+      <div><b>Investigador de empresas</b><small>Hay que reiniciar la app</small></div></div>
+    <div class="aviso error"><svg aria-hidden="true"><use href="#i-alerta"/></svg>
+      <span>La página ya está actualizada, pero el servidor sigue corriendo la versión anterior.</span></div>
+    <ol class="chico" style="margin:0; padding-left:1.2rem; display:grid; gap:.4rem">
+      <li>En la terminal donde corre la app, presiona <b>Ctrl + C</b> para detenerla.</li>
+      <li>Vuelve a arrancarla con <code>python run.py</code>.</li>
+      <li>Recarga esta página.</li>
+    </ol>
+    <p class="chico muted">En el hosting (Render) esto pasa solo al publicar: si lo ves allá, espera a que termine el despliegue y recarga.</p>
+  </div>
+</main>
+
+<!-- ================================================================== INGRESO -->
+<main class="ingreso" x-cloak x-show="!cargando && !usuario && !servidorViejo">
+  <div class="ingreso-panel">
+    <div class="marca">
+      <svg aria-hidden="true"><use href="#i-marca"/></svg>
+      <div><b>Investigador de empresas</b><small>Perfilamiento · grupo empresarial · infraestructura</small></div>
+    </div>
+    <div>
+      <h1 style="font-size:1.3rem">¿Quién eres?</h1>
+      <p class="muted chico" style="margin-top:.25rem">Toca tu nombre para entrar. Así queda registrado quién hizo cada investigación.</p>
+    </div>
+    <div class="perfiles" role="group" aria-label="Perfiles">
+      <template x-for="p in perfiles" :key="p.nombre">
+        <button type="button" class="perfil-op" @click="elegirPerfil(p.nombre)" :disabled="!!entrando">
+          <span class="inicial" :style="`background:${colorDe(p.nombre)}`" x-text="iniciales(p.nombre)"></span>
+          <span x-text="p.nombre"></span>
+          <span class="estado" x-text="entrando === p.nombre ? 'Entrando…' : (p.admin ? 'Administrador' : '')"></span>
+          <svg class="flecha" aria-hidden="true"><use href="#i-flecha"/></svg>
+        </button>
+      </template>
+    </div>
+  </div>
+</main>
+
+<!-- ================================================================== APP -->
+<div class="app" x-cloak x-show="!cargando && usuario">
+  <aside class="riel">
+    <div class="marca">
+      <svg aria-hidden="true"><use href="#i-marca"/></svg>
+      <div><b>Investigador</b><small>Equipo BI</small></div>
+    </div>
+    <nav class="nav" aria-label="Secciones">
+      <button type="button" @click="vista === 'nueva' && paso === 3 && !activo ? nuevaConsulta() : ir('nueva')" :aria-current="vista === 'nueva' ? 'page' : null">
+        <svg aria-hidden="true"><use href="#i-nueva"/></svg>Nueva investigación</button>
+      <button type="button" @click="ir('contactos')" :aria-current="vista === 'contactos' ? 'page' : null">
+        <svg aria-hidden="true"><use href="#i-contactos"/></svg>Contactos</button>
+      <button type="button" @click="ir('historial')" :aria-current="vista === 'historial' ? 'page' : null">
+        <svg aria-hidden="true"><use href="#i-historial"/></svg>Historial</button>
+      <button type="button" @click="ir('consumo')" :aria-current="vista === 'consumo' ? 'page' : null">
+        <svg aria-hidden="true"><use href="#i-consumo"/></svg>Consumo</button>
+      <button type="button" @click="ir('ajustes')" :aria-current="vista === 'ajustes' ? 'page' : null">
+        <svg aria-hidden="true"><use href="#i-ajustes"/></svg>Ajustes</button>
+    </nav>
+    <div class="riel-pie">
+      <div class="mini-consumo" x-show="consumo">
+        <div>Hoy, el equipo: <b class="num" x-text="corto(consumo?.equipo.tokens) + ' tokens'"></b></div>
+        <template x-if="consumo && consumo.limites.tokens > 0">
+          <div class="barra" :class="claseBarra(consumo.equipo.tokens, consumo.limites.tokens)" role="meter"
+               :aria-valuenow="consumo.equipo.tokens" aria-valuemin="0" :aria-valuemax="consumo.limites.tokens" aria-label="Tokens usados hoy">
+            <span :style="`width:${proporcion(consumo.equipo.tokens, consumo.limites.tokens)}%`"></span>
+          </div>
+        </template>
+        <div x-show="consumo && consumo.limites.tokens > 0" class="num"
+             x-text="proporcion(consumo?.equipo.tokens, consumo?.limites.tokens) + '% de ' + corto(consumo?.limites.tokens)"></div>
+        <div x-show="consumo && !consumo.limites.tokens && admin">Pon la cuota en <a href="#" @click.prevent="ir('ajustes')">Ajustes</a> para ver cuánto queda.</div>
+        <div x-show="consumo?.apollo">Apollo hoy: <b class="num" x-text="(consumo?.apollo.hoy || 0) + (consumo?.apollo.tope_dia ? ' de ' + consumo.apollo.tope_dia : '') + ' créditos'"></b></div>
+      </div>
+      <button class="btn modo-admin" type="button" x-show="puedeAdmin && !admin" @click="abrirAdmin()">
+        <svg aria-hidden="true"><use href="#i-escudo"/></svg>Modo administrador</button>
+      <div class="quien">
+        <span class="inicial" :style="`background:${colorDe(usuario)}`" x-text="iniciales(usuario)"></span>
+        <span class="nombre"><span x-text="usuario"></span>
+          <span class="insignia-admin" x-show="admin"><svg aria-hidden="true"><use href="#i-escudo"/></svg>Admin</span></span>
+        <button class="btn btn-plano" type="button" @click="salir()" title="Cambiar de perfil" aria-label="Cambiar de perfil">
+          <svg aria-hidden="true"><use href="#i-salir"/></svg></button>
+      </div>
+    </div>
+  </aside>
+
+  <main class="principal">
+    <div class="aviso error" x-show="!claveGemini" style="margin-bottom:1.2rem">
+      <svg aria-hidden="true"><use href="#i-alerta"/></svg>
+      <span>El servidor no tiene la clave de Gemini (<code>GEMINI_API_KEY</code>). Sin ella no se puede investigar.</span>
+    </div>
+
+    <!-- ============================================================ NUEVA -->
+    <section x-show="vista === 'nueva'">
+      <ol class="pasos" aria-label="Pasos">
+        <li :class="paso === 1 ? 'actual' : 'hecho'">
+          <button type="button" @click="!activo && nuevaConsulta()" :disabled="activo"><span class="n" x-text="paso > 1 ? '✓' : '1'"></span>Qué investigar</button></li>
+        <li :class="paso === 2 ? 'actual' : (paso > 2 ? 'hecho' : '')">
+          <button type="button" @click="bloqueId && !activo && (paso = 2)" :disabled="!bloqueId || activo"><span class="n" x-text="paso > 2 ? '✓' : '2'"></span>Datos de la empresa</button></li>
+        <li :class="paso === 3 ? 'actual' : ''"><span class="n">3</span>Resultados</li>
+      </ol>
+
+      <!-- ---------------- paso 1 -->
+      <div x-show="paso === 1">
+        <div class="cabecera">
+          <div>
+            <h1>¿Qué quieres investigar?</h1>
+            <p>Son tres investigaciones distintas. Cada una busca otra cosa, te pide otros datos y llena una hoja diferente del Excel maestro.</p>
+          </div>
+          <button class="btn" type="button" x-show="puedeAdmin && !admin" @click="abrirAdmin()">
+            <svg aria-hidden="true"><use href="#i-escudo"/></svg>Entrar como administrador</button>
+          <button class="btn btn-plano" type="button" x-show="admin" @click="ir('ajustes')">
+            <svg aria-hidden="true"><use href="#i-escudo"/></svg>Modo administrador: ir a Ajustes</button>
+        </div>
+        <div class="fichas">
+          <template x-for="b in config?.bloques || []" :key="b.id">
+            <button type="button" class="ficha" @click="elegir(b.id)">
+              <span class="glifo"><svg aria-hidden="true"><use :href="'#i-' + b.icono"/></svg></span>
+              <span>
+                <h3 x-text="b.nombre"></h3>
+                <p class="desc" x-text="b.desc"></p>
+                <span class="meta">
+                  <span>Llena la hoja <b x-text="b.hoja"></b></span>
+                  <span x-text="b.sale"></span>
+                  <span>Te pido: <span x-text="pide(b)"></span></span>
+                </span>
+              </span>
+              <span class="ir">Empezar <svg aria-hidden="true"><use href="#i-flecha"/></svg></span>
+            </button>
+          </template>
+        </div>
+      </div>
+
+      <!-- ---------------- paso 2 -->
+      <div x-show="paso === 2 && bloque">
+        <div class="cabecera">
+          <div>
+            <h1 x-text="bloque?.nombre"></h1>
+            <p x-text="bloque?.desc"></p>
+          </div>
+          <button class="btn" type="button" @click="paso = 1"><svg aria-hidden="true"><use href="#i-atras"/></svg>Cambiar</button>
+        </div>
+
+        <div class="dos-col">
+          <div>
+            <div class="panel">
+              <div class="segmentos" role="group" aria-label="Cuántas empresas">
+                <button type="button" :aria-pressed="modo === 'una'" @click="modo = 'una'">Una empresa</button>
+                <button type="button" :aria-pressed="modo === 'varias'" @click="modo = 'varias'">Varias (pegar de Excel)</button>
+              </div>
+
+              <!-- una empresa -->
+              <form x-show="modo === 'una'" @submit.prevent="investigar()" style="margin-top:1.2rem">
+                <h3 class="titulo-grupo" x-text="tituloGrupo('empresa')"></h3>
+                <p class="nota-grupo" x-show="bloqueId === 'infra'">La infraestructura se busca sobre la casa matriz directa, no sobre la empresa del plan comercial. Su nombre e identificación llenan «Nombre Razón Social» y «Número Identificación».</p>
+                <div class="grilla">
+                  <template x-for="(c, i) in campos('empresa')" :key="c.key">
+                    <label class="campo" :class="c.key === 'nombre' ? 'ancho' : ''">
+                      <span><span x-text="c.label"></span><span class="opc" x-show="!c.obligatorio"> (opcional)</span></span>
+                      <input type="text" x-model="datos[c.key]" :placeholder="c.placeholder" :required="c.obligatorio"
+                             :data-primer-campo="i === 0 ? '' : null" autocomplete="off">
+                      <span class="ayuda" x-show="c.ayuda" x-text="c.ayuda"></span>
+                    </label>
+                  </template>
+                </div>
+
+                <template x-if="campos('matriz').length && bloque.matriz_es_clave">
+                  <div class="grupo-campos">
+                    <h3 x-text="tituloGrupo('matriz')"></h3>
+                    <p>Es la dueña inmediata de la empresa, y sus filiales son las que se buscan. Si no la sabes, haz primero el Perfilamiento de la empresa: la encuentra y aquí la tomo sola.</p>
+                    <div class="grilla">
+                      <template x-for="c in campos('matriz')" :key="c.key">
+                        <label class="campo">
+                          <span x-text="c.label"></span>
+                          <input type="text" x-model="datos[c.key]" :placeholder="c.placeholder" autocomplete="off">
+                        </label>
+                      </template>
+                    </div>
+                  </div>
+                </template>
+                <template x-if="campos('global').length">
+                  <div class="grupo-campos">
+                    <details class="plegable">
+                      <summary><span class="sum-tit" x-text="tituloGrupo('global')"></span> <span>(opcional: la controlante final del grupo. Si no la escribes, la tomo del Perfilamiento o de las fuentes.)</span></summary>
+                      <div class="grilla">
+                        <template x-for="c in campos('global')" :key="c.key">
+                          <label class="campo">
+                            <span x-text="c.label"></span>
+                            <input type="text" x-model="datos[c.key]" :placeholder="c.placeholder" autocomplete="off">
+                          </label>
+                        </template>
+                      </div>
+                    </details>
+                  </div>
+                </template>
+                <button type="submit" hidden></button>
+              </form>
+
+              <!-- varias -->
+              <div x-show="modo === 'varias'" style="margin-top:1.2rem" class="pila">
+                <div class="aviso info con-accion" x-show="tabla.origen"><svg aria-hidden="true"><use href="#i-flecha"/></svg><span x-text="tabla.origen"></span>
+                  <button class="btn btn-plano" type="button" @click="tabla = { texto: '', empresas: [], avisos: [], leyendo: false, origen: '' }">Pegar otra tabla</button></div>
+                <p class="chico" x-show="!tabla.origen">Copia de tu Excel estas columnas <b>con la fila de encabezados</b>:
+                  <span x-text="encabezadosTabla(true).join(', ')"></span>.
+                  <template x-if="encabezadosTabla(false).length"><span class="muted">Opcionales: <span x-text="encabezadosTabla(false).join(', ')"></span>.</span></template>
+                  El orden no importa.</p>
+                <label class="campo" x-show="!tabla.origen"><span class="solo-lector">Filas pegadas de Excel</span>
+                  <textarea x-model="tabla.texto" @input="leerTablaLuego()" :placeholder="encabezadosTabla(true).join('\t') + '\n…'"></textarea>
+                </label>
+                <template x-for="a in tabla.avisos"><div class="aviso"><svg aria-hidden="true"><use href="#i-alerta"/></svg><span x-text="a"></span></div></template>
+                <template x-if="tabla.empresas.length">
+                  <div>
+                    <p class="chico" style="margin-bottom:.5rem"><b x-text="tabla.empresas.length"></b> empresas listas para investigar.</p>
+                    <div class="tabla-marco" style="max-height:240px">
+                      <table class="simple">
+                        <thead><tr><th x-text="bloqueId === 'infra' ? 'Casa matriz directa' : 'Empresa'"></th><th>País</th><th>Identificación</th><th x-show="bloque?.matriz_es_clave">Casa matriz directa</th></tr></thead>
+                        <tbody>
+                          <template x-for="(e, i) in tabla.empresas" :key="i">
+                            <tr><td x-text="e.nombre"></td><td x-text="valor(e.pais)"></td>
+                                <td class="num" x-text="valor([e.id_tipo, e.id_num].filter(Boolean).join(' '))"></td>
+                                <td x-show="bloque?.matriz_es_clave" x-text="valor(e.matriz)"></td></tr>
+                          </template>
+                        </tbody>
+                      </table>
+                    </div>
+                  </div>
+                </template>
+              </div>
+            </div>
+
+            <div class="aviso" x-show="faltaMatriz" style="margin-top:1rem">
+              <svg aria-hidden="true"><use href="#i-alerta"/></svg>
+              <span>Hay empresas sin casa matriz. Si ya hiciste su Perfilamiento la tomo de ahí; si no, se buscan las filiales de la propia empresa.</span>
+            </div>
+
+            <div class="acciones">
+              <label class="check"><input type="checkbox" x-model="forzar"> Buscar de nuevo aunque ya esté guardado</label>
+              <span class="chico muted derecha" x-show="empresasListas.length"
+                    x-text="`Hasta ${llamadasEstimadas} llamadas a Gemini con ${modelos.modelo}. Ninguna si ya está guardado.`"></span>
+              <button class="btn btn-tinta" type="button" @click="investigar()" :disabled="!empresasListas.length || lanzando || !claveGemini"
+                      x-text="lanzando ? 'Enviando…' : (empresasListas.length > 1 ? `Investigar ${empresasListas.length} empresas` : 'Investigar')"></button>
+            </div>
+          </div>
+
+          <aside class="panel columnas-hoja" aria-label="Columnas de la hoja">
+            <h3>Lo que vas a obtener</h3>
+            <p class="chico muted" style="margin-top:.3rem">Filas para la hoja <b x-text="bloque?.hoja"></b>, con estas columnas y en este orden:</p>
+            <ol><template x-for="c in bloque?.columnas || []" :key="c.key"><li x-text="c.label"></li></template></ol>
+          </aside>
+        </div>
+      </div>
+
+      <!-- ---------------- paso 3 -->
+      <div x-show="paso === 3 && trabajo">
+        <div class="cabecera">
+          <div>
+            <h1 x-text="trabajo?.titulo"></h1>
+            <p><span x-text="nombreBloque(trabajo?.bloque)"></span>, hoja <b x-text="trabajo?.hoja"></b>.
+               <span x-text="'Lanzada por ' + (trabajo?.usuario || '') + ' ' + fecha(trabajo?.creado) + '.'"></span></p>
+          </div>
+          <div style="display:flex; gap:.5rem; align-items:center">
+            <span class="estado-trabajo" :class="trabajo?.estado" x-text="textoEstado(trabajo?.estado)"></span>
+            <button class="btn btn-plano" type="button" @click="repetir()" x-show="!activo && trabajo?.estado === 'listo'" title="Buscar otra vez en la web, sin usar lo guardado">
+              <svg aria-hidden="true"><use href="#i-repetir"/></svg>Buscar de nuevo</button>
+            <button class="btn" type="button" @click="nuevaConsulta()" x-show="!activo">Nueva investigación</button>
+          </div>
+        </div>
+
+        <!-- en curso -->
+        <div class="panel progreso" x-show="activo" aria-live="polite">
+          <div class="titular">
+            <h2><span class="latido" aria-hidden="true"></span>
+              <span x-text="trabajo?.estado === 'en_cola' ? (trabajo?.posicion ? `En espera: empieza en ${trabajo.posicion} ${trabajo.posicion === 1 ? 'turno' : 'turnos'}` : 'Empezando…') : `Investigando ${Math.min((trabajo?.hechos || 0) + 1, trabajo?.total || 1)} de ${trabajo?.total}`"></span></h2>
+            <button class="btn btn-plano btn-peligro" type="button" @click="cancelar()" x-show="trabajo?.puede_cancelar">Cancelar</button>
+          </div>
+          <div class="barra gruesa" role="progressbar" :aria-valuenow="porcentaje" aria-valuemin="0" aria-valuemax="100">
+            <span :style="`width:${porcentaje}%`"></span></div>
+          <p class="chico muted">Puedes cerrar esta página: la investigación sigue y queda en el Historial. Cada empresa toma entre 30 segundos y 2 minutos.
+            <template x-if="trabajo?.turnandose"><span>Hay <b x-text="trabajo.turnandose"></b> <span x-text="trabajo.turnandose === 1 ? 'investigación más abierta' : 'investigaciones más abiertas'"></span> en el equipo: se turnan empresa por empresa, así que todas avanzan a la vez.</span></template></p>
+          <ul class="bitacora">
+            <template x-for="(m, i) in bitacora" :key="i">
+              <li><time x-text="hora(m.t)"></time><span><span class="emp" x-text="m.empresa"></span>: <span x-text="m.msg"></span></span></li>
+            </template>
+          </ul>
+        </div>
+
+        <div class="aviso error con-accion" x-show="trabajo && (['error','interrumpido'].includes(trabajo.estado) || trabajo.puede_continuar)" style="margin-bottom:1rem">
+          <svg aria-hidden="true"><use href="#i-alerta"/></svg>
+          <span><span x-text="trabajo?.error || 'Se canceló antes de terminar.'"></span>
+            <span x-show="trabajo?.puede_continuar" x-text="` Van ${trabajo?.hechos} de ${trabajo?.total} empresas.`"></span></span>
+          <button class="btn btn-tinta" type="button" x-show="trabajo?.puede_continuar" @click="continuar()">Continuar donde quedó</button>
+        </div>
+
+        <!-- resultados -->
+        <div x-show="trabajo && !activo && (filas.length || descartadas.length || trabajo.resultados.length)">
+          <div class="pila" style="margin-bottom:1rem" x-show="avisosTrabajo.length">
+            <template x-for="(a, i) in avisosTrabajo" :key="i">
+              <div class="aviso" :class="a.tipo === 'info' ? 'info' : ''"><svg aria-hidden="true"><use href="#i-alerta"/></svg><span x-text="a.texto"></span></div>
+            </template>
+          </div>
+
+          <div class="filtros" role="group" aria-label="Filtrar filas">
+            <button type="button" class="filtro" :aria-pressed="filtro === 'todas'" @click="filtro = 'todas'">Todas <b x-text="contar('todas')"></b></button>
+            <button type="button" class="filtro" :aria-pressed="filtro === 'confirmado'" @click="filtro = 'confirmado'">
+              <span class="punto" style="background:var(--verificado)"></span>Verificadas <b x-text="contar('confirmado')"></b></button>
+            <button type="button" class="filtro" :aria-pressed="filtro === 'dudoso'" @click="filtro = 'dudoso'">
+              <span class="punto" style="background:var(--revisar)"></span>Por revisar <b x-text="contar('dudoso')"></b></button>
+            <button type="button" class="filtro" :aria-pressed="filtro === 'descartadas'" @click="filtro = 'descartadas'" x-show="descartadas.length">
+              <span class="punto" style="background:var(--descartado)"></span>Descartadas <b x-text="contar('descartadas')"></b></button>
+            <input class="buscar" type="text" placeholder="Buscar en los resultados" x-model="busqueda" aria-label="Buscar en los resultados">
+            <div class="segmentos vista-res" role="group" aria-label="Cómo ver los resultados">
+              <button type="button" :aria-pressed="vistaResultados === 'tabla'" @click="vistaRes = 'tabla'" title="Tabla"><svg aria-hidden="true"><use href="#i-tabla"/></svg><span>Tabla</span></button>
+              <button type="button" :aria-pressed="vistaResultados === 'fichas'" @click="vistaRes = 'fichas'" title="Fichas"><svg aria-hidden="true"><use href="#i-fichas"/></svg><span>Fichas</span></button>
+            </div>
+          </div>
+
+          <!-- fichas -->
+          <div class="fichas-res" x-show="filasVisibles.length && vistaResultados === 'fichas'">
+            <template x-for="(f, i) in filasVisibles" :key="i">
+              <article class="ficha-res" :class="f._verificacion">
+                <header>
+                  <div>
+                    <h3 x-text="principal(f)"></h3>
+                    <p class="chico muted" x-show="(trabajo?.total || 0) > 1 && f._empresa !== principal(f)" x-text="'Investigada: ' + f._empresa"></p>
+                  </div>
+                  <span class="sello" :class="f._verificacion"><svg aria-hidden="true"><use :href="f._verificacion === 'confirmado' ? '#i-ok' : '#i-alerta'"/></svg><span x-text="textoVeredicto(f._verificacion)"></span></span>
+                  <button class="btn btn-plano" type="button" @click="abrirFila(f)" x-show="f._verificacion !== 'descartada'">Ver evidencia</button>
+                </header>
+                <dl>
+                  <template x-for="c in camposFicha(f)" :key="c.key">
+                    <div class="dato" :class="c.revisar ? 'revisar' : ''">
+                      <dt><span x-text="c.label || 'Columna vacía'"></span><span class="marca-ia" x-show="c.sugerida">IA</span></dt>
+                      <dd :class="[(valor(c.valor) === '—' || c.valor === 'No encontrado') ? 'vacio' : '', c.sugerida ? 'col-ia' : ''].join(' ')">
+                        <template x-if="urlSegura(c.valor)"><a :href="urlSegura(c.valor)" target="_blank" rel="noopener noreferrer" x-text="dominio(c.valor)"></a></template>
+                        <template x-if="!urlSegura(c.valor)"><span x-text="valor(c.valor)"></span></template>
+                        <small x-show="c.revisar" x-text="'Por revisar: ' + c.revisar"></small>
+                      </dd>
+                    </div>
+                  </template>
+                </dl>
+              </article>
+            </template>
+          </div>
+
+          <div class="tabla-marco" x-show="filasVisibles.length && vistaResultados === 'tabla'">
+            <table class="datos">
+              <thead><tr>
+                <th class="fija" x-text="etiquetaPrincipal"></th>
+                <th>Estado</th>
+                <th x-show="(trabajo?.total || 0) > 1">Empresa investigada</th>
+                <template x-for="c in columnasTabla" :key="c.key"><th :class="c.sugerida ? 'col-ia' : ''"><span x-text="c.label"></span><span class="marca-ia" x-show="c.sugerida" title="Sugerido por la IA con criterio técnico, no sale de las fuentes">IA</span></th></template>
+                <th>Fuente</th>
+              </tr></thead>
+              <tbody>
+                <template x-for="(f, i) in filasVisibles" :key="i">
+                  <tr @click="abrirFila(f)" @keydown.enter="abrirFila(f)" tabindex="0" :aria-selected="seleccion === f">
+                    <td class="fija" :title="principal(f)"><b x-text="principal(f)"></b></td>
+                    <td><span class="sello" :class="f._verificacion">
+                      <svg aria-hidden="true"><use :href="f._verificacion === 'confirmado' ? '#i-ok' : '#i-alerta'"/></svg>
+                      <span x-text="textoVeredicto(f._verificacion)"></span></span></td>
+                    <td x-show="(trabajo?.total || 0) > 1" x-text="f._empresa"></td>
+                    <template x-for="c in columnasTabla" :key="c.key">
+                      <td :class="[(valor(f[c.key]) === '—' || f[c.key] === 'No encontrado') ? 'vacio' : '', c.sugerida ? 'col-ia' : ''].join(' ')" :title="f[c.key]" x-text="valor(f[c.key])"></td>
+                    </template>
+                    <td x-text="(f._fuente || '').split(/ [;|] /).map(dominio).filter(Boolean).join(', ') || '—'"></td>
+                  </tr>
+                </template>
+              </tbody>
+            </table>
+          </div>
+          <div class="vacio-grande" x-show="!filasVisibles.length">
+            <svg aria-hidden="true"><use href="#i-nueva"/></svg>
+            <p x-text="filas.length ? 'Ninguna fila coincide con el filtro.' : 'No encontré nada con respaldo en las fuentes. Prueba con el nombre como aparece en el registro, agrega la identificación o marca «Buscar de nuevo».'"></p>
+          </div>
+          <p class="resumen-uso" x-text="(vistaResultados === 'tabla' ? 'Haz clic en una fila para ver su evidencia. ' : '') + `${usoTrabajo.llamadas} llamadas a Gemini, ${miles(usoTrabajo.tokens)} tokens` + (desdeCache ? `; ${desdeCache} de ${trabajo.resultados.length} empresas salieron de lo guardado sin gastar cuota.` : '.')"></p>
+
+          <div class="exportar" x-show="filas.length">
+            <div class="opciones">
+              <label class="check"><input type="checkbox" x-model="exp.dudosas"> Incluir las filas por revisar</label>
+              <label class="check" x-show="haySugeridas"><input type="checkbox" x-model="exp.ia"> Marcar las sugerencias de la IA</label>
+              <label class="check"><input type="checkbox" x-model="exp.encabezados"> Encabezados al copiar</label>
+            </div>
+            <div class="botones">
+              <button class="btn btn-tinta" type="button" @click="copiar()" :disabled="copiando">
+                <svg aria-hidden="true"><use href="#i-copiar"/></svg><span x-text="copiando ? 'Copiando…' : 'Copiar para Excel'"></span></button>
+              <a class="btn" :href="urlExportar('xlsx')"><svg aria-hidden="true"><use href="#i-bajar"/></svg>Descargar Excel</a>
+              <a class="btn btn-plano" :href="urlExportar('csv')">CSV</a>
+            </div>
+          </div>
+
+          <section class="siguientes" x-show="siguientes.length" aria-label="Siguiente investigación">
+            <h2>Seguir con</h2>
+            <p class="chico muted">Arranca la siguiente investigación con lo que ya encontró esta: no tienes que volver a escribir nada.</p>
+            <div class="siguientes-lista">
+              <template x-for="s in siguientes" :key="s.id">
+                <button type="button" class="siguiente" @click="siguiente(s.id)">
+                  <span class="glifo"><svg aria-hidden="true"><use :href="'#i-' + (s.id === 'grupo' ? 'grupo' : 'planta')"/></svg></span>
+                  <span><b x-text="s.titulo"></b><small x-text="s.desc"></small></span>
+                  <svg class="flecha" aria-hidden="true"><use href="#i-flecha"/></svg>
+                </button>
+              </template>
+            </div>
+          </section>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============================================================ CONTACTOS -->
+    <section x-show="vista === 'contactos'">
+      <div class="aviso error" x-show="!claveApollo" style="margin-bottom:1.2rem">
+        <svg aria-hidden="true"><use href="#i-alerta"/></svg>
+        <span>El servidor no tiene la clave de Apollo (<code>APOLLO_API_KEY</code>). Sin ella no se pueden buscar contactos.</span>
+      </div>
+
+      <!-- ---------------- lista de empresas -->
+      <div x-show="!ct.abierto">
+        <div class="cabecera">
+          <div><h1>Contactos</h1>
+            <p>Busca en Apollo las personas de cada empresa, revisa sus cargos y confirma empresa por empresa. Buscar es gratis; los correos se revelan (y se pagan) solo al confirmar.</p></div>
+          <div class="ct-cab-acciones">
+            <div class="segmentos" role="group" aria-label="Qué ver">
+              <button type="button" :aria-pressed="ct.vista === 'actual'" @click="verVistaCt('actual')">Grupo actual</button>
+              <button type="button" :aria-pressed="ct.vista === 'historial'" @click="verVistaCt('historial')">Historial<span class="num" x-show="ct.datos?.n_lotes" x-text="' (' + ct.datos?.n_lotes + ')'"></span></button>
+            </div>
+            <button class="btn" type="button" x-show="ct.vista === 'actual' && (ctEmpresas.length || ct.pendientes.length || ct.texto.trim())" @click="abrirTerminar()">
+              <svg aria-hidden="true"><use href="#i-ok"/></svg>Terminar grupo y limpiar</button>
+          </div>
+        </div>
+
+        <div x-show="ct.vista === 'actual'">
+
+        <div class="ct-creditos" x-show="ctUso">
+          <div><span class="muted">Créditos de Apollo hoy</span>
+            <b class="num" x-text="(ctUso?.hoy || 0) + (ctUso?.tope_dia ? ' de ' + ctUso.tope_dia : '')"></b>
+            <small class="muted" x-show="ctUso?.tope_dia" x-text="'Quedan ' + ctQuedanHoy + ' para el equipo'"></small></div>
+          <div class="barra" x-show="ctUso?.tope_dia" :class="claseBarra(ctUso?.hoy, ctUso?.tope_dia)"><span :style="`width:${proporcion(ctUso?.hoy, ctUso?.tope_dia)}%`"></span></div>
+          <div><span class="muted">Este mes</span> <b class="num" x-text="(ctUso?.mes || 0) + ' créditos' + plata(ctUso?.mes || 0)"></b></div>
+          <div class="chico muted" x-show="ctUso?.solo_admin">Confirmar lo hace solo el administrador.</div>
+        </div>
+
+        <div class="panel">
+          <div class="ct-titulo-pais">
+            <h2>1. Empresas</h2>
+            <label class="campo ct-pais">Empresas de
+              <select x-model="ct.pais" @change="elegirPaisCt()" aria-label="País de las empresas">
+                <template x-for="p in ct.datos?.paises || ['Ecuador']" :key="p"><option :value="p" x-text="p" :selected="p === ct.pais"></option></template>
+              </select></label>
+          </div>
+          <p class="chico muted" style="margin:.3rem 0 .9rem; max-width:75ch">Pega las filas del perfilamiento tal como están en el Excel, con o sin encabezados. Cuando no hay sitio web, Apollo busca la empresa por nombre <b x-text="'solo entre las de ' + ct.pais"></b>, para no confundirla con una parecida de otro país. Los contactos pueden ser de cualquier país. Con el sitio web la encuentra exacta.</p>
+          <textarea x-model="ct.texto" @input="leerEmpresasLuego()" placeholder="Pega aquí las filas copiadas del Excel" aria-label="Filas del perfilamiento"></textarea>
+          <p class="chico muted" style="margin-top:.5rem" x-show="ct.leyendo">Leyendo…</p>
+          <div class="aviso info" style="margin-top:.7rem" x-show="ct.sinLinkedin.length">
+            <svg aria-hidden="true"><use href="#i-alerta"/></svg>
+            <span x-text="`${ct.sinLinkedin.length} sin LinkedIn: igual se buscan, solo por su nombre. Si ves que Apollo las tiene con otro nombre, escríbelo en «Nombre en Apollo».`"></span>
+          </div>
+          <div class="tabla-marco ct-pendientes" x-show="ct.pendientes.length" style="margin-top:.9rem">
+            <table class="simple">
+              <thead><tr><th>Razón social</th><th>RUC / NIT</th><th>Sitio web</th><th>Nombre en Apollo</th><th>LinkedIn</th><th></th></tr></thead>
+              <tbody>
+                <template x-for="(e, i) in ct.pendientes" :key="i">
+                  <tr :class="ctYaBuscada(e) ? 'ct-ya' : ''">
+                    <td><input type="text" data-razon x-model="e.razon_social" aria-label="Razón social"></td>
+                    <td><input type="text" x-model="e.ruc" aria-label="RUC" style="width:9.5rem"></td>
+                    <td><input type="text" x-model="e.web" placeholder="vacío: por nombre" aria-label="Sitio web"></td>
+                    <td><input type="text" data-nombre-apollo x-model="e.nombre_busqueda" :placeholder="e.web ? 'no hace falta' : 'automático'"
+                               aria-label="Nombre con que se busca en Apollo" title="Si Apollo la tiene con otro nombre (p. ej. «Adelca»), escríbelo aquí">
+                        <small class="ct-error" x-show="e._error" x-text="e._error"></small></td>
+                    <td><template x-if="urlSegura(e.linkedin)"><a :href="urlSegura(e.linkedin)" target="_blank" rel="noopener noreferrer">Ver</a></template>
+                        <span x-show="!urlSegura(e.linkedin)" :class="e.linkedin ? '' : 'muted'" x-text="e.linkedin || 'No tiene'"></span></td>
+                    <td class="ct-acc">
+                      <span class="chico muted" x-show="ctYaBuscada(e)" x-text="ctYaBuscada(e)?.estado === 'confirmada' ? 'Ya confirmada' : 'Ya buscada'"></span>
+                      <button class="btn btn-tinta" type="button" x-show="e._opciones?.length" @click="abrirElegir(e)"
+                              x-text="`Elegir (${e._opciones?.length || 0})`"></button>
+                      <button class="btn" type="button" x-show="!e._opciones?.length" @click="buscarEmpresaCt(e)" :disabled="!!ct.buscando || !claveApollo || !e.razon_social.trim()"
+                              x-text="ct.buscando === ctClave(e) ? 'Buscando…' : (ctYaBuscada(e) ? 'Abrir' : 'Buscar')"></button>
+                      <button class="btn btn-plano" type="button" @click="quitarPendiente(i)" aria-label="Quitar"><svg aria-hidden="true"><use href="#i-x"/></svg></button>
+                    </td>
+                  </tr>
+                </template>
+              </tbody>
+            </table>
+          </div>
+          <div class="acciones">
+            <button class="btn btn-tinta" type="button" x-show="ct.pendientes.length > 1" @click="buscarTodasCt()" :disabled="!!ct.buscando || !claveApollo"
+                    x-text="ct.buscando ? 'Buscando…' : `Buscar las ${ct.pendientes.length}`"></button>
+            <button class="btn" type="button" @click="agregarEmpresaCt()">Agregar una a mano</button>
+            <span class="chico muted">Buscar no gasta créditos de correo. Si una empresa no tiene sitio web, encontrarla por nombre puede gastar un crédito según el plan de Apollo.</span>
+          </div>
+        </div>
+
+        <div class="panel">
+          <h2>2. Revisar y confirmar</h2>
+          <p class="chico muted" style="margin:.3rem 0 .9rem">Abre cada empresa, revisa los cargos y confírmala. Todo el equipo ve esta lista.</p>
+          <div class="tabla-marco ct-tabla" x-show="ctEmpresas.length">
+            <table class="simple">
+              <thead><tr><th class="sel">Excel</th><th>Empresa</th><th>Estado</th><th class="num">Con correo verificado</th><th class="num">Cargos que sirven</th><th class="num">Contactos</th><th class="num">Créditos</th><th>Quién</th></tr></thead>
+              <tbody>
+                <template x-for="e in ctEmpresas" :key="e.id">
+                  <tr class="clic" tabindex="0" @click="abrirContactos(e.id)" @keydown.enter="abrirContactos(e.id)">
+                    <td class="sel" @click.stop><input type="checkbox" :checked="ctExport(e.id)" @change="ctToggleExport(e.id)" :disabled="e.estado !== 'confirmada'"
+                             :aria-label="'Incluir ' + e.razon_social + ' en el archivo final'" :title="e.estado === 'confirmada' ? 'Incluir en el archivo final' : 'Primero confírmala'"></td>
+                    <td><b x-text="e.razon_social"></b><small class="muted bloque" x-text="e.ruc"></small></td>
+                    <td><span class="estado-trabajo" :class="e.estado === 'confirmada' ? 'listo' : 'en_cola'" x-text="e.estado === 'confirmada' ? 'Confirmada' : 'Por revisar'"></span></td>
+                    <td class="num" x-text="e.total"></td>
+                    <td class="num" x-text="e.n_recomendados"></td>
+                    <td class="num" x-text="e.estado === 'confirmada' ? e.n_contactos : '—'"></td>
+                    <td class="num" x-text="e.creditos"></td>
+                    <td x-text="e.confirmado_por || e.usuario"></td>
+                  </tr>
+                </template>
+              </tbody>
+            </table>
+          </div>
+          <div class="vacio-grande" x-show="!ctEmpresas.length && !ct.cargando">
+            <svg aria-hidden="true"><use href="#i-contactos"/></svg>
+            <p>Todavía no hay empresas buscadas. Pega las filas del perfilamiento arriba.</p>
+          </div>
+        </div>
+
+        <div class="panel" x-show="ctConfirmadas.length">
+          <h2>3. Archivo final</h2>
+          <p class="chico muted" style="margin:.3rem 0 .9rem" x-text="ctResumenExport"></p>
+          <div class="botones" style="display:flex; gap:.6rem; flex-wrap:wrap">
+            <button class="btn btn-tinta" type="button" @click="copiarContactos()" :disabled="ct.copiando || !ctFilasExport">
+              <svg aria-hidden="true"><use href="#i-copiar"/></svg><span x-text="ct.copiando ? 'Copiando…' : 'Copiar para Excel'"></span></button>
+            <a class="btn" :href="urlContactos('xlsx')" :class="!ctFilasExport ? 'apagado' : ''"><svg aria-hidden="true"><use href="#i-bajar"/></svg>Descargar Excel</a>
+            <a class="btn btn-plano" :href="urlContactos('csv')" :class="!ctFilasExport ? 'apagado' : ''">CSV</a>
+          </div>
+        </div>
+        </div>
+
+        <!-- ---------------- historial de grupos terminados -->
+        <div x-show="ct.vista === 'historial'">
+          <template x-if="!ct.loteAbierto">
+            <div class="panel" style="padding:0; overflow:auto">
+              <table class="simple" x-show="ct.lotes.length">
+                <thead><tr><th>Grupo</th><th>Terminado</th><th>Quién</th><th class="num">Empresas</th><th class="num">Confirmadas</th><th class="num">Contactos</th><th class="num">Créditos</th></tr></thead>
+                <tbody>
+                  <template x-for="l in ct.lotes" :key="l.id">
+                    <tr class="clic" tabindex="0" @click="abrirLote(l.id)" @keydown.enter="abrirLote(l.id)">
+                      <td><b x-text="l.nombre"></b><small class="muted bloque" x-text="l.pais || ''"></small></td>
+                      <td x-text="fecha(l.creado)"></td>
+                      <td x-text="l.usuario"></td>
+                      <td class="num" x-text="l.n_empresas"></td>
+                      <td class="num" x-text="l.n_confirmadas"></td>
+                      <td class="num" x-text="l.n_contactos"></td>
+                      <td class="num" x-text="l.creditos"></td>
+                    </tr>
+                  </template>
+                </tbody>
+              </table>
+              <div class="vacio-grande" x-show="!ct.lotes.length">
+                <svg aria-hidden="true"><use href="#i-historial"/></svg>
+                <p>Todavía no hay grupos terminados. Cuando acabes con un grupo de empresas, usa «Terminar grupo y limpiar» y queda guardado aquí.</p>
+              </div>
+            </div>
+          </template>
+          <template x-if="ct.loteAbierto">
+            <div>
+              <button class="btn btn-plano" type="button" @click="cerrarLote()" style="margin-bottom:.8rem"><svg aria-hidden="true"><use href="#i-atras"/></svg>Todos los grupos</button>
+              <div class="panel">
+                <div class="ct-titulo-pais">
+                  <div><h2 x-text="ct.loteAbierto.lote.nombre"></h2>
+                    <p class="chico muted" style="margin-top:.3rem" x-text="`Terminado por ${ct.loteAbierto.lote.usuario} ${fecha(ct.loteAbierto.lote.creado)} · ${ct.loteAbierto.lote.n_empresas} empresas · ${ct.loteAbierto.lote.n_contactos} contactos · ${ct.loteAbierto.lote.creditos} créditos`"></p></div>
+                  <button class="btn btn-plano" type="button" @click="restaurarLote(ct.loteAbierto.lote)"><svg aria-hidden="true"><use href="#i-repetir"/></svg>Devolver a Contactos</button>
+                </div>
+                <div style="display:flex; gap:.6rem; flex-wrap:wrap; margin-top:1rem" x-show="ct.loteAbierto.lote.n_contactos">
+                  <button class="btn btn-tinta" type="button" @click="copiarLote()" :disabled="ct.copiando">
+                    <svg aria-hidden="true"><use href="#i-copiar"/></svg><span x-text="ct.copiando ? 'Copiando…' : 'Copiar para Excel'"></span></button>
+                  <a class="btn" :href="urlLote('xlsx')"><svg aria-hidden="true"><use href="#i-bajar"/></svg>Descargar Excel</a>
+                  <a class="btn btn-plano" :href="urlLote('csv')">CSV</a>
+                </div>
+              </div>
+              <div class="tabla-marco ct-tabla" style="margin-top:1rem">
+                <table class="simple">
+                  <thead><tr><th>Empresa</th><th>Estado</th><th class="num">Con correo verificado</th><th class="num">Contactos</th><th class="num">Créditos</th><th>Quién</th></tr></thead>
+                  <tbody>
+                    <template x-for="e in ct.loteAbierto.empresas" :key="e.id">
+                      <tr class="clic" tabindex="0" @click="abrirContactos(e.id)" @keydown.enter="abrirContactos(e.id)">
+                        <td><b x-text="e.razon_social"></b><small class="muted bloque" x-text="e.ruc"></small></td>
+                        <td><span class="estado-trabajo" :class="e.estado === 'confirmada' ? 'listo' : 'en_cola'" x-text="e.estado === 'confirmada' ? 'Confirmada' : 'Sin confirmar'"></span></td>
+                        <td class="num" x-text="e.total"></td>
+                        <td class="num" x-text="e.estado === 'confirmada' ? e.n_contactos : '—'"></td>
+                        <td class="num" x-text="e.creditos"></td>
+                        <td x-text="e.confirmado_por || e.usuario"></td>
+                      </tr>
+                    </template>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </template>
+        </div>
+      </div>
+
+      <!-- ---------------- una empresa -->
+      <div x-show="ct.abierto">
+        <button class="btn btn-plano" type="button" @click="cerrarContactos()" style="margin-bottom:.8rem"><svg aria-hidden="true"><use href="#i-atras"/></svg><span x-text="ct.loteAbierto ? 'Volver al grupo' : 'Volver a las empresas'"></span></button>
+        <div class="cabecera">
+          <div><h1 x-text="ct.abierto?.razon_social"></h1>
+            <p><span x-text="(ct.abierto?.ruc ? 'RUC ' + ct.abierto.ruc + ' · ' : '') + (ct.abierto?.empresa?.pais ? 'Empresa de ' + ct.abierto.empresa.pais + ' · ' : '') + `${ct.abierto?.total || 0} personas con correo verificado en Apollo.`"></span></p>
+            <div class="ct-org" x-show="ct.abierto">
+              <span class="muted">En Apollo es</span>
+              <b x-text="ct.abierto?.org_info?.nombre || '(sin nombre)'"></b>
+              <span class="muted" x-show="ct.abierto?.org_info?.dominio" x-text="'· ' + ct.abierto?.org_info?.dominio"></span>
+              <template x-if="urlSegura(ct.abierto?.org_info?.linkedin)"><a :href="urlSegura(ct.abierto.org_info.linkedin)" target="_blank" rel="noopener noreferrer">LinkedIn</a></template>
+              <span class="chico muted" x-text="(ct.abierto?.org || '').startsWith('Por sitio') ? '(encontrada por su sitio web)' : '(encontrada por nombre)'"></span>
+            </div></div>
+          <div style="display:flex; gap:.5rem; align-items:center">
+            <span class="estado-trabajo" :class="ct.abierto?.estado === 'confirmada' ? 'listo' : 'en_cola'" x-text="ct.abierto?.estado === 'confirmada' ? 'Confirmada' : 'Por revisar'"></span>
+            <button class="btn btn-plano" type="button" x-show="ct.abierto?.estado === 'revision' && !ct.abierto?.lote" @click="buscarDeNuevoCt()" :disabled="!!ct.buscando"><svg aria-hidden="true"><use href="#i-repetir"/></svg>Buscar de nuevo</button>
+            <button class="btn" type="button" x-show="ct.abierto?.lote" @click="restaurarEmpresaCt()"><svg aria-hidden="true"><use href="#i-repetir"/></svg>Devolver a Contactos</button>
+            <button class="btn btn-plano btn-peligro" type="button" x-show="ct.abierto?.estado === 'revision' || admin" @click="borrarCt(ct.abierto)">Quitar</button>
+          </div>
+        </div>
+
+        <div class="aviso info" x-show="ct.abierto?.lote" style="margin-bottom:1rem">
+          <svg aria-hidden="true"><use href="#i-historial"/></svg>
+          <span x-text="`Está en el historial, en el grupo «${ct.abierto?.lote_nombre || ''}». Para seguir revisándola o confirmarla, devuélvela a Contactos.`"></span>
+        </div>
+
+        <!-- revisión de cargos -->
+        <template x-if="ct.abierto?.estado === 'revision'">
+          <div>
+            <div class="barra-seleccion" x-show="!ct.abierto.lote">
+              <span x-text="ctTextoCosto"></span>
+              <span class="chico muted ct-guardado" x-show="ct.guardado" x-text="ct.guardado"></span>
+              <span class="chico muted" x-show="ctQuedanHoy !== null" style="font-weight:400" x-text="`Hoy quedan ${ctQuedanHoy} créditos`"></span>
+              <button class="btn btn-tinta" type="button" @click="confirmarCt()" :disabled="!ct.marcados.length || ct.confirmando || !ct.datos?.puede_confirmar"
+                      :title="ct.datos?.puede_confirmar ? '' : 'El administrador dejó la confirmación solo para él'"
+                      x-text="ct.confirmando ? 'Revelando correos…' : 'Confirmar y revelar correos'"></button>
+            </div>
+            <p class="chico muted" style="margin-bottom:.8rem; max-width:80ch">Revisa sobre todo el <b>cargo</b>. Dejé marcados los mejores (primero los altos comerciales); cambia lo que no sirva. Apollo muestra solo el nombre hasta revelar: apellido, correo y LinkedIn llegan al confirmar. AREA y ROLE se clasifican después.</p>
+            <div class="filtros">
+              <button type="button" class="filtro" :aria-pressed="ct.soloRec" @click="ct.soloRec = true">Cargos que sirven <b x-text="ct.abierto.n_recomendados"></b></button>
+              <button type="button" class="filtro" :aria-pressed="!ct.soloRec" @click="ct.soloRec = false">Todos <b x-text="ct.abierto.n_candidatos"></b></button>
+              <input class="buscar" type="text" placeholder="Buscar cargo o nombre" x-model="ct.q" aria-label="Buscar cargo o nombre">
+            </div>
+            <div class="tabla-marco ct-tabla" x-show="ctCandidatos.length">
+              <table class="simple ct-cand">
+                <thead><tr><th class="sel"></th><th>Cargo</th><th>Nombre</th><th>Empresa en Apollo</th><th></th></tr></thead>
+                <tbody>
+                  <template x-for="c in ctCandidatos" :key="c.id">
+                    <tr class="clic" :class="ctMarcado(c.id) ? 'marcada' : ''" @click="ctMarcar(c)">
+                      <td class="sel"><input type="checkbox" :checked="ctMarcado(c.id)" @click.stop="ctMarcar(c)" :aria-label="'Marcar ' + c.cargo"></td>
+                      <td><b x-text="c.cargo || '(sin cargo)'"></b></td>
+                      <td x-text="c.first_name"></td>
+                      <td :class="ctOtraEmpresa(c.empresa_apollo) ? 'ct-otra' : 'muted'" :title="ctOtraEmpresa(c.empresa_apollo) ? 'Apollo la tiene en otra empresa: revisa si es la misma' : ''" x-text="c.empresa_apollo || '—'"></td>
+                      <td><span class="sello dudoso" x-show="!c.recomendado" x-text="c.motivo"></span>
+                          <span class="sello confirmado" x-show="c.revelado">Ya pagado</span></td>
+                    </tr>
+                  </template>
+                </tbody>
+              </table>
+            </div>
+            <div class="vacio-grande" x-show="!ctCandidatos.length">
+              <svg aria-hidden="true"><use href="#i-contactos"/></svg>
+              <p x-text="ct.abierto?.n_candidatos ? 'Ningún cargo coincide. Mira «Todos».' : 'Apollo no tiene personas con correo verificado en esta empresa. Revisa el sitio web o el nombre y busca de nuevo.'"></p>
+            </div>
+          </div>
+        </template>
+
+        <!-- confirmada -->
+        <template x-if="ct.abierto?.estado === 'confirmada'">
+          <div>
+            <p class="chico muted" style="margin-bottom:.8rem" x-text="`Confirmada por ${ct.abierto.confirmado_por} ${fecha(ct.abierto.confirmado)} · ${ct.abierto.creditos} créditos${plata(ct.abierto.creditos)}. Puedes corregir AREA y ROLE.`"></p>
+            <div class="tabla-marco ct-tabla" x-show="ct.abierto.contactos.length">
+              <table class="simple">
+                <thead><tr><th>Nombre</th><th>Cargo</th><th>Empresa en Apollo</th><th>Correo</th><th>LinkedIn</th><th>Ciudad</th><th>AREA</th><th>ROLE</th></tr></thead>
+                <tbody>
+                  <template x-for="(f, i) in ct.abierto.contactos" :key="f.id">
+                    <tr>
+                      <td><b x-text="f.nombre"></b></td>
+                      <td x-text="f.cargo"></td>
+                      <td :class="ctOtraEmpresa(f.empresa_apollo) ? 'ct-otra' : 'muted'" x-text="f.empresa_apollo || '—'"></td>
+                      <td x-text="f.correo"></td>
+                      <td><template x-if="urlSegura(f.linkedin)"><a :href="urlSegura(f.linkedin)" target="_blank" rel="noopener noreferrer">Perfil</a></template>
+                          <span class="muted" x-show="!urlSegura(f.linkedin)">—</span></td>
+                      <td x-text="f.ciudad"></td>
+                      <td><select x-model="f.area" @change="editarContactoCt(i)" aria-label="AREA"><template x-for="a in ct.datos?.areas || []" :key="a"><option :value="a" x-text="a" :selected="a === f.area"></option></template></select></td>
+                      <td><select x-model="f.role" @change="editarContactoCt(i)" aria-label="ROLE" class="ct-role"><template x-for="r in ct.datos?.roles || []" :key="r"><option :value="r" x-text="r" :selected="r === f.role"></option></template></select></td>
+                    </tr>
+                  </template>
+                </tbody>
+              </table>
+            </div>
+            <div class="aviso" style="margin-top:1rem" x-show="ct.abierto.descartados.length">
+              <svg aria-hidden="true"><use href="#i-alerta"/></svg>
+              <span x-text="'No entraron al archivo: ' + ct.abierto.descartados.map(d => `${d.first_name} (${d.cargo}): ${d.motivo}`).join(' · ')"></span>
+            </div>
+          </div>
+        </template>
+      </div>
+    </section>
+
+    <!-- ============================================================ HISTORIAL -->
+    <section x-show="vista === 'historial'">
+      <div class="cabecera">
+        <div><h1>Historial</h1><p>Todas las investigaciones, con sus resultados. Ábrelas para revisarlas, o marca varias y bájalas en un solo Excel.</p></div>
+        <div class="segmentos" role="group" aria-label="De quién">
+          <button type="button" :aria-pressed="hist.ambito === 'mios'" @click="hist.ambito = 'mios'; hist.sel = []; cargarHistorial()">Mías</button>
+          <button type="button" :aria-pressed="hist.ambito === 'equipo'" @click="hist.ambito = 'equipo'; hist.sel = []; cargarHistorial()">De todo el equipo</button>
+        </div>
+      </div>
+      <div class="filtros">
+        <button type="button" class="filtro" :aria-pressed="hist.bloque === 'todas'" @click="hist.bloque = 'todas'">Todas</button>
+        <template x-for="b in config?.bloques || []" :key="b.id">
+          <button type="button" class="filtro" :aria-pressed="hist.bloque === b.id" @click="hist.bloque = b.id" x-text="b.nombre"></button>
+        </template>
+        <input class="buscar" type="text" placeholder="Buscar empresa o persona" x-model="hist.q" aria-label="Buscar en el historial">
+      </div>
+      <div class="barra-seleccion" x-show="hist.sel.length" x-transition.opacity>
+        <span x-text="resumenSeleccion"></span>
+        <a class="btn btn-tinta" :href="urlExcelVarios"><svg aria-hidden="true"><use href="#i-bajar"/></svg>Descargar un solo Excel</a>
+        <button class="btn btn-plano" type="button" @click="hist.sel = []">Quitar selección</button>
+      </div>
+      <div class="panel" style="padding:0; overflow:auto">
+        <table class="simple historial" x-show="histFiltrada.length">
+          <thead><tr>
+            <th class="sel"><input type="checkbox" :checked="todasMarcadas" @change="marcarTodas()" :disabled="!histExportables.length" aria-label="Marcar todas las que tienen filas"></th>
+            <th>Cuándo</th><th x-show="hist.ambito === 'equipo'">Quién</th><th>Investigación</th><th>Empresas</th><th>Estado</th><th class="num">Filas</th><th class="num">Por revisar</th><th class="num">Tokens</th></tr></thead>
+          <tbody>
+            <template x-for="t in histFiltrada" :key="t.id">
+              <tr class="clic" tabindex="0" @click="abrirTrabajo(t.id)" @keydown.enter="abrirTrabajo(t.id)" :class="marcado(t.id) ? 'marcada' : ''">
+                <td class="sel" @click.stop><input type="checkbox" :checked="marcado(t.id)" @change="marcar(t.id)" :disabled="!t.filas" :aria-label="'Marcar ' + t.titulo" :title="t.filas ? 'Incluir en el Excel' : 'No tiene filas'"></td>
+                <td x-text="fecha(t.creado)"></td>
+                <td x-show="hist.ambito === 'equipo'" x-text="t.usuario"></td>
+                <td x-text="nombreBloque(t.bloque)"></td>
+                <td><b x-text="t.titulo"></b></td>
+                <td><span class="estado-trabajo" :class="t.estado" x-text="textoEstado(t.estado)"></span></td>
+                <td class="num" x-text="t.filas"></td>
+                <td class="num" x-text="t.por_revisar"></td>
+                <td class="num" x-text="miles(t.tokens)"></td>
+              </tr>
+            </template>
+          </tbody>
+        </table>
+        <div class="vacio-grande" x-show="!histFiltrada.length && !hist.cargando">
+          <svg aria-hidden="true"><use href="#i-historial"/></svg>
+          <p x-text="hist.lista.length ? 'Ninguna investigación coincide con el filtro.' : 'Todavía no hay investigaciones aquí.'"></p>
+          <button class="btn btn-tinta" type="button" @click="nuevaConsulta()" x-show="!hist.lista.length">Hacer la primera</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============================================================ CONSUMO -->
+    <section x-show="vista === 'consumo'">
+      <div class="cabecera">
+        <div><h1>Consumo de hoy</h1>
+          <p>Lo que lleva gastado el equipo desde la medianoche en hora del Pacífico, que es cuando Google reinicia la cuota.
+            <template x-if="reinicioTexto"><span>Se reinicia en <b x-text="reinicioTexto"></b>.</span></template></p></div>
+      </div>
+      <template x-if="consumo">
+        <div>
+          <div class="medidores">
+            <div class="panel medidor">
+              <span class="muted">Tokens</span>
+              <span class="cifra"><span x-text="corto(consumo.equipo.tokens)"></span>
+                <small x-show="consumo.limites.tokens" x-text="'de ' + corto(consumo.limites.tokens)"></small></span>
+              <div class="barra gruesa" x-show="consumo.limites.tokens" :class="claseBarra(consumo.equipo.tokens, consumo.limites.tokens)">
+                <span :style="`width:${proporcion(consumo.equipo.tokens, consumo.limites.tokens)}%`"></span></div>
+              <span class="chico muted" x-text="`${miles(consumo.equipo.tokens_in)} de entrada y ${miles(consumo.equipo.tokens_out)} de salida (incluye el razonamiento interno del modelo).`"></span>
+            </div>
+            <div class="panel medidor">
+              <span class="muted">Llamadas a Gemini</span>
+              <span class="cifra"><span x-text="miles(consumo.equipo.llamadas)"></span>
+                <small x-show="consumo.limites.llamadas" x-text="'de ' + miles(consumo.limites.llamadas)"></small></span>
+              <div class="barra gruesa" x-show="consumo.limites.llamadas" :class="claseBarra(consumo.equipo.llamadas, consumo.limites.llamadas)">
+                <span :style="`width:${proporcion(consumo.equipo.llamadas, consumo.limites.llamadas)}%`"></span></div>
+              <span class="chico muted" x-text="`Investigaciones guardadas: ${miles(consumo.cache)}. Repetirlas no gasta cuota.`"></span>
+            </div>
+          </div>
+          <div class="aviso info" x-show="!consumo.limites.tokens && !consumo.limites.llamadas" style="margin-top:1rem">
+            <svg aria-hidden="true"><use href="#i-consumo"/></svg>
+            <span x-show="admin">Para ver cuánto les queda, pon la cuota de la clave en <a href="#" @click.prevent="ir('ajustes')">Ajustes</a>. Google ya no publica esas cifras: las ves en <a href="https://aistudio.google.com/rate-limit" target="_blank" rel="noopener">Google AI Studio</a>.</span>
+            <span x-show="!admin">El administrador puede poner aquí la cuota diaria de la clave para ver cuánto les queda.</span>
+          </div>
+          <div class="panel" style="margin-top:1rem">
+            <h2 style="margin-bottom:.6rem">Por persona</h2>
+            <template x-for="p in consumo.por_usuario" :key="p.usuario">
+              <div class="persona-uso">
+                <span class="inicial" :style="`background:${colorDe(p.usuario)}`" x-text="iniciales(p.usuario)"></span>
+                <span x-text="p.usuario"></span>
+                <div class="barra"><span :style="`width:${Math.round(100 * p.tokens / maxPersona)}%`"></span></div>
+                <span class="num chico" style="text-align:right" x-text="`${corto(p.tokens)} · ${p.llamadas} llam.`"></span>
+              </div>
+            </template>
+          </div>
+          <div class="panel" style="margin-top:1rem" x-show="consumo.apollo">
+            <h2>Apollo (contactos)</h2>
+            <p class="chico muted" style="margin:.3rem 0 .9rem">Créditos gastados al revelar correos, desde la medianoche hora de Colombia. Buscar personas no gasta.</p>
+            <div class="medidores">
+              <div class="panel medidor">
+                <span class="muted">Créditos hoy</span>
+                <span class="cifra"><span x-text="miles(consumo.apollo.hoy)"></span><small x-show="consumo.apollo.tope_dia" x-text="'de ' + miles(consumo.apollo.tope_dia)"></small></span>
+                <div class="barra gruesa" x-show="consumo.apollo.tope_dia" :class="claseBarra(consumo.apollo.hoy, consumo.apollo.tope_dia)">
+                  <span :style="`width:${proporcion(consumo.apollo.hoy, consumo.apollo.tope_dia)}%`"></span></div>
+                <span class="chico muted" x-text="plata(consumo.apollo.hoy).replace(/[()]/g, '').trim() || 'Tope diario del equipo: ' + (consumo.apollo.tope_dia || 'sin tope')"></span>
+              </div>
+              <div class="panel medidor">
+                <span class="muted">Créditos este mes</span>
+                <span class="cifra"><span x-text="miles(consumo.apollo.mes)"></span></span>
+                <span class="chico muted" x-text="`Búsquedas de empresa por nombre este mes: ${consumo.apollo.busquedas_empresa_mes} (según el plan, pueden gastar un crédito cada una).`"></span>
+              </div>
+            </div>
+            <template x-for="p in consumo.apollo.por_usuario" :key="p.usuario">
+              <div class="persona-uso">
+                <span class="inicial" :style="`background:${colorDe(p.usuario)}`" x-text="iniciales(p.usuario)"></span>
+                <span x-text="p.usuario"></span>
+                <div class="barra"><span :style="`width:${Math.round(100 * p.creditos / maxPersonaApollo)}%`"></span></div>
+                <span class="num chico" style="text-align:right" x-text="`${p.creditos} créditos hoy`"></span>
+              </div>
+            </template>
+          </div>
+        </div>
+      </template>
+    </section>
+
+    <!-- ============================================================ AJUSTES -->
+    <section x-show="vista === 'ajustes'">
+      <div class="cabecera">
+        <div><h1>Ajustes</h1>
+          <p x-show="!admin">Lo que cambia cómo trabaja la herramienta para todo el equipo lo maneja el administrador.</p>
+          <p x-show="admin">Estás en modo administrador: lo que cambies aquí vale para todo el equipo.</p></div>
+        <button class="btn" type="button" x-show="admin" @click="salirAdmin()"><svg aria-hidden="true"><use href="#i-salir"/></svg>Salir del modo administrador</button>
+      </div>
+
+      <!-- para todos -->
+      <div class="panel" x-show="!admin">
+        <h2>Así está configurado</h2>
+        <dl class="ficha-datos" style="margin-top:.9rem; max-width:640px">
+          <dt>Modelo de Gemini</dt><dd class="num" x-text="modelos.modelo"></dd>
+          <dt>Verificación</dt><dd class="num" x-text="modelos.modelo_verif || 'El mismo modelo'"></dd>
+          <dt>Si Gemini está saturado</dt><dd x-text="'Pasa solo a ' + (config?.respaldos || []).join(' o ')"></dd>
+          <dt>Máximo por consulta</dt><dd x-text="(config?.max_empresas || 0) + ' empresas'"></dd>
+        </dl>
+        <div class="acciones" x-show="puedeAdmin">
+          <button class="btn btn-tinta" type="button" @click="abrirAdmin()"><svg aria-hidden="true"><use href="#i-escudo"/></svg>Entrar como administrador</button>
+          <span class="chico muted">Para cambiar el modelo, la cuota o las columnas de las hojas.</span>
+        </div>
+      </div>
+
+      <!-- solo admin -->
+      <template x-if="admin">
+        <div>
+          <div class="panel">
+            <h2>Modelo de Gemini</h2>
+            <p class="chico muted" style="margin:.3rem 0 1rem; max-width:70ch">Es el mismo para todo el equipo. El de extracción lee las páginas y arma las filas; el de verificación las audita (uno distinto suele auditar mejor). Si el elegido está saturado, la app pasa sola a un modelo de respaldo.</p>
+            <div class="grilla">
+              <label class="campo">Extracción
+                <select x-model="ajustes.modelo"><template x-for="m in listaModelos" :key="m"><option :value="m" x-text="m" :selected="m === ajustes.modelo"></option></template></select>
+              </label>
+              <label class="campo">Verificación
+                <select x-model="ajustes.modelo_verif">
+                  <option value="">El mismo de extracción</option>
+                  <template x-for="m in listaModelos" :key="m"><option :value="m" x-text="m" :selected="m === ajustes.modelo_verif"></option></template>
+                </select>
+              </label>
+            </div>
+            <div class="acciones">
+              <button class="btn btn-tinta" type="button" @click="guardarModelos()">Guardar modelo</button>
+              <button class="btn" type="button" @click="cargarModelosClave()" :disabled="ajustes.cargandoModelos"
+                      x-text="ajustes.cargandoModelos ? 'Consultando…' : 'Cargar modelos de la clave'"></button>
+            </div>
+          </div>
+
+          <div class="panel">
+            <h2>Columnas de las hojas</h2>
+            <p class="chico muted" style="margin:.3rem 0 1rem; max-width:75ch">Así salen en la tabla, al copiar y en el Excel. Si ya no usan una columna, quítala; si en su hoja hay una que llenan a mano, agrega una columna vacía en ese lugar para que el pegado siga cuadrando. La investigación busca lo mismo: solo cambia lo que se muestra.</p>
+            <div class="segmentos" role="group" aria-label="Hoja">
+              <template x-for="(nombre, b) in ajustes.admin?.hojas || {}" :key="b">
+                <button type="button" :aria-pressed="ajustes.hoja === b" @click="verHoja(b)" x-text="nombre"></button>
+              </template>
+            </div>
+            <ol class="editor-cols" aria-label="Columnas">
+              <template x-for="(c, i) in ajustes.cols" :key="c.key">
+                <li :class="c.activa ? '' : 'apagada'">
+                  <span class="letra num" x-text="letraDe(i)" :title="c.activa ? 'Columna ' + letraDe(i) + ' al pegar' : 'No sale'"></span>
+                  <label class="check" :title="c.activa ? 'Quitar de la hoja' : 'Volver a mostrar'">
+                    <input type="checkbox" x-model="c.activa" @change="ajustes.colsCambiadas = true" :aria-label="'Mostrar ' + (c.label || c.original || 'columna vacía')"></label>
+                  <span class="nombre-col">
+                    <input type="text" x-model="c.label" @input="ajustes.colsCambiadas = true" :placeholder="c.vacia ? 'Encabezado de la columna vacía' : c.original" :aria-label="'Encabezado de ' + (c.original || 'columna vacía')">
+                    <small class="muted" x-show="c.vacia">Columna vacía: sale sin datos.</small>
+                    <small class="muted" x-show="!c.vacia && c.label && c.label !== c.original" x-text="'Original: ' + c.original"></small>
+                  </span>
+                  <span class="mover">
+                    <button class="btn btn-plano" type="button" @click="moverCol(i, -1)" :disabled="i === 0" aria-label="Subir"><svg aria-hidden="true"><use href="#i-arriba"/></svg></button>
+                    <button class="btn btn-plano" type="button" @click="moverCol(i, 1)" :disabled="i === ajustes.cols.length - 1" aria-label="Bajar"><svg aria-hidden="true"><use href="#i-abajo"/></svg></button>
+                    <button class="btn btn-plano btn-peligro" type="button" x-show="c.vacia" @click="quitarVacia(i)" aria-label="Eliminar columna vacía"><svg aria-hidden="true"><use href="#i-x"/></svg></button>
+                  </span>
+                </li>
+              </template>
+            </ol>
+            <div class="acciones">
+              <button class="btn btn-tinta" type="button" @click="guardarColumnas()" :disabled="!ajustes.colsCambiadas || ajustes.guardando || !colsActivas"
+                      x-text="ajustes.guardando ? 'Guardando…' : 'Guardar columnas'"></button>
+              <button class="btn" type="button" @click="agregarVacia()">Agregar columna vacía</button>
+              <button class="btn btn-plano" type="button" @click="restaurarColumnas()">Volver a las originales</button>
+              <span class="chico muted derecha" x-text="`${colsActivas} de ${ajustes.cols.length} columnas salen`"></span>
+            </div>
+          </div>
+
+          <div class="panel">
+            <h2>Cuota diaria del equipo</h2>
+            <p class="chico muted" style="margin:.3rem 0 1rem; max-width:70ch">Mírala en <a href="https://aistudio.google.com/rate-limit" target="_blank" rel="noopener">Google AI Studio</a> y escríbela aquí para que todos vean las barras de consumo. Deja 0 si no quieres barra.</p>
+            <div class="grilla">
+              <label class="campo">Tokens por día <input type="number" min="0" step="1000" x-model.number="ajustes.limites.tokens"></label>
+              <label class="campo">Llamadas por día <input type="number" min="0" step="10" x-model.number="ajustes.limites.llamadas"></label>
+            </div>
+            <div class="acciones"><button class="btn btn-tinta" type="button" @click="guardarLimites()">Guardar cuota</button></div>
+          </div>
+
+          <div class="panel">
+            <h2>Contactos (Apollo)</h2>
+            <p class="chico muted" style="margin:.3rem 0 1rem; max-width:70ch">Confirmar una empresa revela correos y gasta créditos reales de Apollo. El tope frena al equipo cuando se llega al límite del día; con 0 no hay tope.</p>
+            <div class="grilla">
+              <label class="campo">Tope de créditos por día <input type="number" min="0" step="10" x-model.number="ct.ajustes.tope_dia"></label>
+              <label class="campo">Precio por crédito en US$ <span class="opc">(opcional, para ver el costo)</span><input type="number" min="0" step="0.01" x-model.number="ct.ajustes.precio_credito"></label>
+            </div>
+            <label class="check" style="margin-top:.9rem"><input type="checkbox" x-model="ct.ajustes.solo_admin"> Solo el administrador puede confirmar (los demás buscan y revisan)</label>
+            <div class="acciones"><button class="btn btn-tinta" type="button" @click="guardarAjustesApollo()">Guardar</button></div>
+          </div>
+
+          <div class="panel">
+            <h2>Contraseña de administrador</h2>
+            <p class="chico muted" style="margin-top:.3rem; max-width:70ch" x-show="ajustes.admin?.clave_desde_env">Viene de <code>CLAVE_ADMIN</code>. Para cambiarla, edítala en el archivo <code>.env</code> (en el hosting, en sus variables de entorno) y reinicia la app.</p>
+            <p class="chico muted" style="margin-top:.3rem; max-width:70ch" x-show="!ajustes.admin?.clave_desde_env">Es la contraseña que ya tenías guardada. Para cambiarla, agrega <code>CLAVE_ADMIN=tu-clave-nueva</code> al archivo <code>.env</code> (en el hosting, en sus variables de entorno) y reinicia la app: desde ahí manda esa.</p>
+          </div>
+        </div>
+      </template>
+
+      <div class="panel">
+        <h2>Apariencia</h2>
+        <p class="chico muted" style="margin-top:.3rem">Solo en este navegador.</p>
+        <div class="segmentos" role="group" aria-label="Tema" style="margin-top:.8rem">
+          <button type="button" :aria-pressed="tema === 'auto'" @click="tema = 'auto'; aplicarTema()">Como el sistema</button>
+          <button type="button" :aria-pressed="tema === 'claro'" @click="tema = 'claro'; aplicarTema()">Claro</button>
+          <button type="button" :aria-pressed="tema === 'oscuro'" @click="tema = 'oscuro'; aplicarTema()">Oscuro</button>
+        </div>
+      </div>
+    </section>
+  </main>
+</div>
+
+<!-- ================================================================== EXPEDIENTE (evidencia de una fila) -->
+<template x-if="seleccion">
+  <div>
+    <div class="expediente-fondo" @click="seleccion = null"></div>
+    <aside class="expediente" role="dialog" aria-modal="true" aria-labelledby="exp-titulo" @keydown.escape.window="seleccion = null">
+      <header>
+        <div class="fila-top">
+          <h2 id="exp-titulo" x-text="principal(seleccion)"></h2>
+          <button id="cerrar-expediente" class="btn btn-plano" type="button" @click="seleccion = null" aria-label="Cerrar"><svg aria-hidden="true"><use href="#i-x"/></svg></button>
+        </div>
+        <div><span class="sello" :class="seleccion._verificacion"><svg aria-hidden="true"><use :href="seleccion._verificacion === 'confirmado' ? '#i-ok' : '#i-alerta'"/></svg><span x-text="textoVeredicto(seleccion._verificacion)"></span></span></div>
+      </header>
+      <div class="cuerpo">
+        <section class="pila">
+          <h3>Evidencia</h3>
+          <template x-for="(ev, i) in evidencias" :key="i">
+            <div class="evidencia" :class="ev.veredicto">
+              <div style="display:flex; gap:.5rem; align-items:center; flex-wrap:wrap">
+                <b x-text="ev.titulo"></b><span x-show="ev.valor" x-text="ev.valor"></span>
+                <span class="sello" :class="ev.veredicto" x-show="seleccion._campos_detalle" x-text="textoVeredicto(ev.veredicto)"></span>
+              </div>
+              <blockquote x-show="ev.cita" x-text="ev.cita"></blockquote>
+              <p class="chico muted" x-show="!ev.cita">Sin cita.</p>
+              <div class="de">
+                <template x-if="urlSegura(ev.url)">
+                  <a :href="urlSegura(ev.url)" target="_blank" rel="noopener noreferrer"><span x-text="dominio(ev.url)"></span> <svg width="13" height="13" aria-hidden="true"><use href="#i-enlace"/></svg></a>
+                </template>
+              </div>
+              <p class="motivo" x-show="ev.motivo" x-text="ev.motivo"></p>
+            </div>
+          </template>
+        </section>
+        <div class="aviso info" x-show="haySugeridas && (seleccion.activos || seleccion.ndt)">
+          <svg aria-hidden="true"><use href="#i-alerta"/></svg>
+          <span>«Tipo Activos Críticos» y «Pruebas NDT aplicables» los sugiere la IA con criterio técnico según el tipo de instalación. No salen de las fuentes: confírmalos antes de ofrecer el servicio.</span>
+        </div>
+        <section>
+          <h3 style="margin-bottom:.6rem">Así queda en la hoja</h3>
+          <dl class="ficha-datos">
+            <template x-for="c in trabajo?.columnas || []" :key="c.key">
+              <div style="display:contents"><dt><span x-text="c.label"></span><span class="marca-ia" x-show="c.sugerida">IA</span></dt><dd :class="[seleccion[c.key] === 'No encontrado' ? 'muted' : '', c.sugerida ? 'col-ia' : ''].join(' ')" x-text="valor(seleccion[c.key])"></dd></div>
+            </template>
+          </dl>
+        </section>
+      </div>
+    </aside>
+  </div>
+</template>
+
+<!-- ================================================================== TERMINAR GRUPO DE CONTACTOS -->
+<template x-if="ct.dlgLote">
+  <div>
+    <div class="expediente-fondo" @click="ct.dlgLote = null"></div>
+    <div class="dialogo ct-dialogo" role="dialog" aria-modal="true" aria-labelledby="dlg-lote-tit" @keydown.escape.window="ct.dlgLote = null">
+      <div class="dialogo-cab">
+        <span class="glifo"><svg aria-hidden="true"><use href="#i-historial"/></svg></span>
+        <div><h2 id="dlg-lote-tit">Terminar este grupo</h2>
+          <p class="chico muted">Contactos queda vacío para el siguiente grupo, para todo el equipo. No se borra nada.</p></div>
+      </div>
+      <form class="pila" style="margin-top:1rem" @submit.prevent="terminarGrupo()">
+        <p x-show="ct.dlgLote.empresas" x-text="`Las ${ct.dlgLote.empresas} empresas (${ct.dlgLote.contactos} contactos, ${ct.dlgLote.creditos} créditos) pasan al historial de contactos. Desde ahí puedes volver a abrirlas, bajar su Excel o devolverlas a Contactos.`"></p>
+        <p x-show="!ct.dlgLote.empresas">Todavía no buscaste ninguna empresa de este grupo: solo se limpia lo que pegaste.</p>
+        <label class="campo" x-show="ct.dlgLote.empresas">Nombre del grupo <span class="opc">(opcional)</span>
+          <input id="campo-nombre-lote" type="text" maxlength="120" x-model="ct.dlgLote.nombre" :placeholder="ctNombreLoteDefecto"></label>
+        <div class="aviso" x-show="ct.dlgLote.porRevisar"><svg aria-hidden="true"><use href="#i-alerta"/></svg>
+          <span x-text="`${ct.dlgLote.porRevisar} ${ct.dlgLote.porRevisar === 1 ? 'empresa sigue' : 'empresas siguen'} sin confirmar: se guardan así, sin contactos. Puedes devolverlas a Contactos cuando quieras.`"></span></div>
+        <p class="chico" x-show="ct.dlgLote.contactos"><a :href="urlContactos('xlsx')">Descargar el Excel antes</a> <span class="muted">(también queda en el historial)</span></p>
+        <div class="acciones" style="margin-top:.4rem">
+          <button class="btn btn-tinta" type="submit" :disabled="ct.dlgLote.enviando" x-text="ct.dlgLote.enviando ? 'Guardando…' : 'Terminar y limpiar'"></button>
+          <button class="btn btn-plano" type="button" @click="ct.dlgLote = null">Cancelar</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</template>
+
+<!-- ================================================================== ELEGIR EMPRESA EN APOLLO -->
+<template x-if="ct.elegir">
+  <div>
+    <div class="expediente-fondo" @click="ct.elegir = null"></div>
+    <div class="dialogo ct-dialogo" role="dialog" aria-modal="true" aria-labelledby="dlg-org-tit" @keydown.escape.window="ct.elegir = null">
+      <div class="dialogo-cab">
+        <span class="glifo"><svg aria-hidden="true"><use href="#i-contactos"/></svg></span>
+        <div><h2 id="dlg-org-tit">¿Cuál es en Apollo?</h2>
+          <p class="chico muted" x-text="`«${ct.elegir.empresa.razon_social}» no tiene sitio web y hay varias parecidas en ${ct.pais}. Busqué: ${(ct.elegir.probados || []).join(', ')}.`"></p></div>
+      </div>
+      <ul class="ct-opciones">
+        <template x-for="o in ct.elegir.opciones" :key="o.id">
+          <li>
+            <div><b x-text="o.nombre"></b>
+              <small class="muted bloque" x-text="[o.dominio, o.ubicacion, o.empleados ? o.empleados + ' empleados' : ''].filter(Boolean).join(' · ') || 'Sin más datos'"></small>
+              <template x-if="urlSegura(o.linkedin)"><a class="chico" :href="urlSegura(o.linkedin)" target="_blank" rel="noopener noreferrer">Ver su LinkedIn</a></template>
+              <span class="sello confirmado" x-show="o.puntaje >= 100">Coincide su LinkedIn o web</span></div>
+            <button class="btn" type="button" @click="elegirOrgCt(o)">Es esta</button>
+          </li>
+        </template>
+      </ul>
+      <div class="acciones">
+        <button class="btn btn-plano" type="button" @click="noEsNingunaCt()">No es ninguna: escribo el nombre</button>
+      </div>
+    </div>
+  </div>
+</template>
+
+<!-- ================================================================== MODO ADMINISTRADOR -->
+<template x-if="dlgAdmin.abierto">
+  <div>
+    <div class="expediente-fondo" @click="dlgAdmin.abierto = false"></div>
+    <div class="dialogo" role="dialog" aria-modal="true" aria-labelledby="dlg-admin-tit" @keydown.escape.window="dlgAdmin.abierto = false">
+      <div class="dialogo-cab">
+        <span class="glifo"><svg aria-hidden="true"><use href="#i-escudo"/></svg></span>
+        <div><h2 id="dlg-admin-tit">Modo administrador</h2>
+          <p class="chico muted">Para cambiar el modelo, la cuota y las columnas de las hojas.</p></div>
+      </div>
+      <form class="pila" @submit.prevent="entrarAdmin()">
+        <template x-if="adminConfigurado">
+          <label class="campo">Contraseña de administrador
+            <input id="campo-clave-admin" type="password" autocomplete="current-password" x-model="dlgAdmin.clave" required></label>
+        </template>
+        <div class="aviso" x-show="!adminConfigurado"><svg aria-hidden="true"><use href="#i-alerta"/></svg>
+          <span>Todavía no hay contraseña de administrador. Agrega una línea <code>CLAVE_ADMIN=tu-clave</code> al archivo <code>.env</code> (en el hosting, en sus variables de entorno) y reinicia la app.</span></div>
+        <p class="error-linea" role="alert" x-show="dlgAdmin.error" x-text="dlgAdmin.error"></p>
+        <div class="acciones" style="margin-top:.4rem">
+          <button class="btn btn-tinta" type="submit" :disabled="dlgAdmin.enviando || !adminConfigurado" x-text="dlgAdmin.enviando ? 'Entrando…' : 'Entrar'"></button>
+          <button class="btn btn-plano" type="button" @click="dlgAdmin.abierto = false">Cancelar</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</template>
+
+<div class="avisos-flotantes" aria-live="polite">
+  <template x-for="t in toasts" :key="t.id"><div class="toast" :class="t.error ? 'error' : ''" x-text="t.texto"></div></template>
+</div>
+</body>
+</html>
