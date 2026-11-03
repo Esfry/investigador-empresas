@@ -553,8 +553,16 @@ def create_app(settings: Settings | None = None, *, db: DB | None = None, llm=No
                 return {**resumen_contactos(db.contactos_de(id_), True),
                         "copiada_de": (db.lote_contactos(vieja["lote"]) or {}).get("nombre", "un grupo anterior")}
         dominio = ap.dominio_de(empresa["web"])
+        tipo_ap, id_ap = ap.enlace_apollo(empresa["nombre_busqueda"] or empresa["web"])
+        if tipo_ap and tipo_ap != "organizations":
+            raise HTTPException(400, "Ese enlace de Apollo no es la ficha de una empresa. En Apollo abre la empresa "
+                                     "(no la cuenta guardada ni una persona) y copia el enlace que tiene "
+                                     "«/organizations/».")
         try:
-            if dominio:
+            if id_ap:                          # enlace directo a la empresa en Apollo: sin buscar por nombre
+                org_txt, personas_kw = "Por enlace de Apollo", {"org_id": id_ap}
+                org_info = {"nombre": "", "dominio": "", "linkedin": "", "id": id_ap}
+            elif dominio:
                 org_txt, personas_kw = f"Por sitio web: {dominio}", {"dominio": dominio}
                 org_info = {"nombre": "", "dominio": dominio, "linkedin": empresa["linkedin"] if ap.slug_linkedin(empresa["linkedin"]) else ""}
             else:
@@ -572,7 +580,7 @@ def create_app(settings: Settings | None = None, *, db: DB | None = None, llm=No
                                                  + ", ".join(f"«{n}»" for n in probados)
                                                  + ". Escribe su sitio web o el nombre como sale en LinkedIn.")
                 org_txt = f"Por nombre: {org['nombre']}" + (f" ({org['dominio']})" if org.get("dominio") else "")
-                org_info = {k: org.get(k, "") for k in ("nombre", "dominio", "linkedin")}
+                org_info = {k: org.get(k, "") for k in ("nombre", "dominio", "linkedin", "id")}
                 personas_kw = {"org_id": org["id"]}
             personas, total = apollo.buscar_personas(**personas_kw)
         except ap.ApolloError as exc:
@@ -580,6 +588,9 @@ def create_app(settings: Settings | None = None, *, db: DB | None = None, llm=No
         if not org_info["nombre"]:            # por sitio web: el nombre que más se repite entre las personas
             nombres = [p["empresa_apollo"] for p in personas if p.get("empresa_apollo")]
             org_info["nombre"] = max(set(nombres), key=nombres.count) if nombres else ""
+        if not org_info.get("id"):             # por sitio web: el id de Apollo que más se repite
+            ids = [p["org_id"] for p in personas if p.get("org_id")]
+            org_info["id"] = max(set(ids), key=ids.count) if ids else ""
         for p in personas:
             p["empresa_apollo"] = p.get("empresa_apollo") or org_info["nombre"]
         db.apollo_registrar(usuario=usuario, empresa=empresa["razon_social"], tipo="busqueda", cantidad=1)

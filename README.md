@@ -36,7 +36,8 @@ La pestaña **Contactos** arma la hoja «Contactos» (18 columnas) desde Apollo,
 1. **Empresas:** eliges el país (Ecuador por defecto) y pegas las filas del perfilamiento tal como están en
    el Excel. Entran todas, tengan o no LinkedIn. Con el sitio web, Apollo encuentra la empresa exacta; sin
    él, la busca por nombre **solo entre las empresas de ese país**, para no confundirla con una parecida de
-   otro país. Los contactos sí pueden ser de cualquier país.
+   otro país («Cualquier país» quita el filtro). Si en «Nombre en Apollo» pegas el enlace de la empresa en
+   Apollo (`app.apollo.io/#/organizations/…`), va directo a ella. Los contactos sí pueden ser de cualquier país.
 2. **Buscar (gratis):** trae las personas de la empresa con correo verificado, en cualquier país. Apollo
    solo muestra nombre y cargo hasta revelar, y el cargo es lo que se revisa.
 3. **Revisar:** la app deja marcados hasta 15, primero los cargos altos comerciales, luego gerencia y

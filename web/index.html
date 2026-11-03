@@ -489,9 +489,10 @@
             <label class="campo ct-pais">Empresas de
               <select x-model="ct.pais" @change="elegirPaisCt()" aria-label="País de las empresas">
                 <template x-for="p in ct.datos?.paises || ['Ecuador']" :key="p"><option :value="p" x-text="p" :selected="p === ct.pais"></option></template>
+                <option value="" :selected="ct.pais === ''">Cualquier país (sin filtrar)</option>
               </select></label>
           </div>
-          <p class="chico muted" style="margin:.3rem 0 .9rem; max-width:75ch">Pega las filas del perfilamiento tal como están en el Excel, con o sin encabezados. Cuando no hay sitio web, Apollo busca la empresa por nombre <b x-text="'solo entre las de ' + ct.pais"></b>, para no confundirla con una parecida de otro país. Los contactos pueden ser de cualquier país. Con el sitio web la encuentra exacta.</p>
+          <p class="chico muted" style="margin:.3rem 0 .9rem; max-width:75ch">Pega las filas del perfilamiento tal como están en el Excel, con o sin encabezados. Cuando no hay sitio web, Apollo busca la empresa por nombre <b x-text="ctTextoPais"></b><span x-show="ct.pais">, para no confundirla con una parecida de otro país</span>. Los contactos pueden ser de cualquier país. Con el sitio web la encuentra exacta, y si en «Nombre en Apollo» pegas el enlace de la empresa en Apollo (<code>app.apollo.io/#/organizations/…</code>) va directo a ella.</p>
           <textarea x-model="ct.texto" @input="leerEmpresasLuego()" placeholder="Pega aquí las filas copiadas del Excel" aria-label="Filas del perfilamiento"></textarea>
           <p class="chico muted" style="margin-top:.5rem" x-show="ct.leyendo">Leyendo…</p>
           <div class="aviso info" style="margin-top:.7rem" x-show="ct.sinLinkedin.length">
@@ -507,8 +508,8 @@
                     <td><input type="text" data-razon x-model="e.razon_social" aria-label="Razón social"></td>
                     <td><input type="text" x-model="e.ruc" aria-label="RUC" style="width:9.5rem"></td>
                     <td><input type="text" x-model="e.web" placeholder="vacío: por nombre" aria-label="Sitio web"></td>
-                    <td><input type="text" data-nombre-apollo x-model="e.nombre_busqueda" :placeholder="e.web ? 'no hace falta' : 'automático'"
-                               aria-label="Nombre con que se busca en Apollo" title="Si Apollo la tiene con otro nombre (p. ej. «Adelca»), escríbelo aquí">
+                    <td><input type="text" data-nombre-apollo x-model="e.nombre_busqueda" :placeholder="e.web ? 'no hace falta' : 'nombre o enlace de Apollo'"
+                               aria-label="Nombre o enlace de Apollo" title="Si Apollo la tiene con otro nombre (p. ej. «Adelca»), escríbelo aquí, o pega el enlace de la empresa en Apollo">
                         <small class="ct-error" x-show="e._error" x-text="e._error"></small></td>
                     <td><template x-if="urlSegura(e.linkedin)"><a :href="urlSegura(e.linkedin)" target="_blank" rel="noopener noreferrer">Ver</a></template>
                         <span x-show="!urlSegura(e.linkedin)" :class="e.linkedin ? '' : 'muted'" x-text="e.linkedin || 'No tiene'"></span></td>
@@ -538,7 +539,8 @@
           <p class="chico muted" style="margin:.3rem 0 .9rem">Abre cada empresa, revisa los cargos y confírmala. Todo el equipo ve esta lista.</p>
           <div class="tabla-marco ct-tabla" x-show="ctEmpresas.length">
             <table class="simple">
-              <thead><tr><th class="sel">Excel</th><th>Empresa</th><th>Estado</th><th class="num">Con correo verificado</th><th class="num">Cargos que sirven</th><th class="num">Contactos</th><th class="num">Créditos</th><th>Quién</th></tr></thead>
+              <thead><tr><th class="sel"><label class="ct-todas" title="Marcar o desmarcar todas las confirmadas para el archivo final">
+                <input type="checkbox" :checked="ctTodasExport" :indeterminate="ctAlgunaExport && !ctTodasExport" @change="ctMarcarTodasExport()" :disabled="!ctConfirmadas.length" aria-label="Marcar o desmarcar todas para el Excel">Excel</label></th><th>Empresa</th><th>Estado</th><th class="num">Con correo verificado</th><th class="num">Cargos que sirven</th><th class="num">Contactos</th><th class="num">Créditos</th><th>Quién</th></tr></thead>
               <tbody>
                 <template x-for="e in ctEmpresas" :key="e.id">
                   <tr class="clic" tabindex="0" @click="abrirContactos(e.id)" @keydown.enter="abrirContactos(e.id)">
@@ -563,7 +565,13 @@
         </div>
 
         <div class="panel" x-show="ctConfirmadas.length">
-          <h2>3. Archivo final</h2>
+          <div class="ct-titulo-pais">
+            <h2>3. Archivo final</h2>
+            <div class="segmentos" role="group" aria-label="Empresas del archivo final">
+              <button type="button" :aria-pressed="ctTodasExport" @click="ctMarcarTodasExport(true)">Todas</button>
+              <button type="button" :aria-pressed="!ctAlgunaExport" @click="ctMarcarTodasExport(false)">Ninguna</button>
+            </div>
+          </div>
           <p class="chico muted" style="margin:.3rem 0 .9rem" x-text="ctResumenExport"></p>
           <div class="botones" style="display:flex; gap:.6rem; flex-wrap:wrap">
             <button class="btn btn-tinta" type="button" @click="copiarContactos()" :disabled="ct.copiando || !ctFilasExport">
@@ -649,7 +657,8 @@
               <b x-text="ct.abierto?.org_info?.nombre || '(sin nombre)'"></b>
               <span class="muted" x-show="ct.abierto?.org_info?.dominio" x-text="'· ' + ct.abierto?.org_info?.dominio"></span>
               <template x-if="urlSegura(ct.abierto?.org_info?.linkedin)"><a :href="urlSegura(ct.abierto.org_info.linkedin)" target="_blank" rel="noopener noreferrer">LinkedIn</a></template>
-              <span class="chico muted" x-text="(ct.abierto?.org || '').startsWith('Por sitio') ? '(encontrada por su sitio web)' : '(encontrada por nombre)'"></span>
+              <template x-if="urlOrgApollo(ct.abierto?.org_info?.id)"><a :href="urlOrgApollo(ct.abierto.org_info.id)" target="_blank" rel="noopener noreferrer">Ver en Apollo</a></template>
+              <span class="chico muted" x-text="(ct.abierto?.org || '').startsWith('Por sitio') ? '(encontrada por su sitio web)' : (ct.abierto?.org || '').startsWith('Por enlace') ? '(por su enlace de Apollo)' : '(encontrada por nombre)'"></span>
             </div></div>
           <div style="display:flex; gap:.5rem; align-items:center">
             <span class="estado-trabajo" :class="ct.abierto?.estado === 'confirmada' ? 'listo' : 'en_cola'" x-text="ct.abierto?.estado === 'confirmada' ? 'Confirmada' : 'Por revisar'"></span>
@@ -683,7 +692,7 @@
             </div>
             <div class="tabla-marco ct-tabla" x-show="ctCandidatos.length">
               <table class="simple ct-cand">
-                <thead><tr><th class="sel"></th><th>Cargo</th><th>Nombre</th><th>Empresa en Apollo</th><th></th></tr></thead>
+                <thead><tr><th class="sel"></th><th>Cargo</th><th>Nombre</th><th>Empresa en Apollo</th><th></th><th></th></tr></thead>
                 <tbody>
                   <template x-for="c in ctCandidatos" :key="c.id">
                     <tr class="clic" :class="ctMarcado(c.id) ? 'marcada' : ''" @click="ctMarcar(c)">
@@ -693,6 +702,7 @@
                       <td :class="ctOtraEmpresa(c.empresa_apollo) ? 'ct-otra' : 'muted'" :title="ctOtraEmpresa(c.empresa_apollo) ? 'Apollo la tiene en otra empresa: revisa si es la misma' : ''" x-text="c.empresa_apollo || '—'"></td>
                       <td><span class="sello dudoso" x-show="!c.recomendado" x-text="c.motivo"></span>
                           <span class="sello confirmado" x-show="c.revelado">Ya pagado</span></td>
+                      <td @click.stop><a class="chico" :href="urlPersonaApollo(c.id)" target="_blank" rel="noopener noreferrer" title="Abrir su ficha en Apollo">Apollo</a></td>
                     </tr>
                   </template>
                 </tbody>
@@ -720,6 +730,7 @@
                       <td :class="ctOtraEmpresa(f.empresa_apollo) ? 'ct-otra' : 'muted'" x-text="f.empresa_apollo || '—'"></td>
                       <td x-text="f.correo"></td>
                       <td><template x-if="urlSegura(f.linkedin)"><a :href="urlSegura(f.linkedin)" target="_blank" rel="noopener noreferrer">Perfil</a></template>
+                          <a class="chico" :href="urlPersonaApollo(f.id)" target="_blank" rel="noopener noreferrer" style="margin-left:.4rem">Apollo</a>
                           <span class="muted" x-show="!urlSegura(f.linkedin)">—</span></td>
                       <td x-text="f.ciudad"></td>
                       <td><select x-model="f.area" @change="editarContactoCt(i)" aria-label="AREA"><template x-for="a in ct.datos?.areas || []" :key="a"><option :value="a" x-text="a" :selected="a === f.area"></option></template></select></td>
@@ -1071,7 +1082,7 @@
       <div class="dialogo-cab">
         <span class="glifo"><svg aria-hidden="true"><use href="#i-contactos"/></svg></span>
         <div><h2 id="dlg-org-tit">¿Cuál es en Apollo?</h2>
-          <p class="chico muted" x-text="`«${ct.elegir.empresa.razon_social}» no tiene sitio web y hay varias parecidas en ${ct.pais}. Busqué: ${(ct.elegir.probados || []).join(', ')}.`"></p></div>
+          <p class="chico muted" x-text="`«${ct.elegir.empresa.razon_social}» no tiene sitio web y hay varias parecidas${ct.pais ? ' en ' + ct.pais : ''}. Busqué: ${(ct.elegir.probados || []).join(', ')}.`"></p></div>
       </div>
       <ul class="ct-opciones">
         <template x-for="o in ct.elegir.opciones" :key="o.id">
