@@ -1,7 +1,7 @@
 /* Investigador de empresas — lógica de la página (Alpine.js). */
 
 // Debe coincidir con VERSION en server/main.py. Si no, el servidor sigue corriendo código viejo.
-const VERSION_WEB = "2.4";
+const VERSION_WEB = "2.5";
 const COLORES = ["#0e4b5a", "#7a4e9e", "#a86b12", "#2f7d5b", "#a23b3b", "#3d5a99"];
 const CLAVE_PRINCIPAL = { perfil: "nombre", grupo: "nombre", infra: "nombre_infra" };
 // Cómo se titula cada grupo de campos en cada investigación.

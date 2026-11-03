@@ -42,7 +42,7 @@ DESTACADAS = {"perfil": LLM_KEYS_PERFIL + ["perfilamiento", "observaciones"],
 
 log = logging.getLogger("investigador")
 WEB = ROOT / "web"
-VERSION = "2.4"
+VERSION = "2.5"
 
 INFO_BLOQUES = {
     "perfil": {"nombre": "Perfilamiento", "icono": "id",
