@@ -480,3 +480,7 @@ table.simple select.ct-role { min-width: 9.5rem; }
 .ct-todas { display: inline-flex; align-items: center; gap: .35rem; cursor: pointer; font-weight: 600; }
 .ct-todas input { width: 18px; height: 18px; accent-color: var(--tinta); cursor: pointer; }
 .ct-todas input:disabled { cursor: not-allowed; opacity: .4; }
+/* aviso obligatorio de versión nueva: tapa toda la página hasta recargar */
+.version-nueva { position: fixed; inset: 0; z-index: 100; display: grid; place-items: center; padding: 1rem;
+  background: color-mix(in srgb, var(--grafito) 55%, transparent); backdrop-filter: blur(2px); }
+.version-nueva .dialogo { position: static; transform: none; width: min(460px, 100%); }
