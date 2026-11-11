@@ -57,7 +57,7 @@ function ctVacio() {
 }
 function csvVacio() {
   return { texto: "", nombre: "", empresas: [], filas: 0, columnas: 0, sinEstado: false, leyendo: false, trabajando: false,
-           soloVerificados: true, filtrarCargos: true, limitar: true, encabezados: false, vista: null };
+           encabezados: false, vista: null };
 }
 function tablaVacia() { return { texto: "", empresas: [], avisos: [], leyendo: false, origen: "" }; }
 
@@ -877,7 +877,6 @@ document.addEventListener("alpine:init", () => {
         const r = await api("/api/contactos-csv/leer", { metodo: "POST", datos: { texto, nombre: archivo.name } });
         Object.assign(this.csv, { texto, nombre: archivo.name, empresas: r.empresas, filas: r.filas, columnas: r.columnas,
                                   sinEstado: r.sin_estado_correo, vista: null });
-        if (r.sin_estado_correo) this.csv.soloVerificados = false;
         await this.vistaCsvApollo();
       } catch (e) { this.avisar(e.message, true); }
       finally { this.csv.leyendo = false; }
@@ -885,8 +884,7 @@ document.addEventListener("alpine:init", () => {
     cuerpoCsvApollo(formato) {
       const c = this.csv, empresas = {};
       for (const e of c.empresas) empresas[e.apollo] = { razon_social: (e.razon_social || "").trim(), ruc: (e.ruc || "").trim() };
-      return { texto: c.texto, nombre: c.nombre, empresas, formato, solo_verificados: c.soloVerificados,
-               filtrar_cargos: c.filtrarCargos, maximo: c.limitar ? 15 : 0, encabezados: c.encabezados };
+      return { texto: c.texto, nombre: c.nombre, empresas, formato, encabezados: c.encabezados };
     },
     async vistaCsvApollo() {
       if (!this.csv.texto) return;

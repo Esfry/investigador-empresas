@@ -1,9 +1,9 @@
 """Archivo exportado de Apollo (.csv) → hoja «Contactos» con el formato final del equipo.
 
 Cuando alguien descarga la lista directo desde Apollo, el archivo trae ~60 columnas (tecnologías,
-financiación, secuencias…). Aquí se queda solo con lo que va en la hoja, aplica los mismos criterios que la
-búsqueda de la web (correo verificado, sin RRHH ni finanzas, máximo 15 por empresa, primero los cargos
-altos comerciales) y clasifica AREA y ROLE. No gasta créditos: el correo ya viene en el archivo.
+financiación, secuencias…). Los contactos ya vienen elegidos: aquí solo se pasan TODOS, en el orden del
+archivo, al formato final de la hoja (18 columnas), con AREA y ROLE clasificados. No gasta créditos.
+Los filtros (correo verificado, cargos, máximo por empresa) existen pero vienen apagados.
 """
 from __future__ import annotations
 
@@ -103,6 +103,7 @@ def leer(datos: bytes | str) -> dict:
             p["last_name"] = p["last_name"] or resto
         p["celular"] = p["celular"] or p["tel_directo"] or p["tel_otro"]
         p["id"] = p["id"] or f"csv-{n}"
+        p["_n"] = n
         p["empresa"] = p["empresa"] or "(sin empresa)"
         personas.append(p)
         e = empresas.setdefault(ap.norm(p["empresa"]).strip(), {"apollo": p["empresa"], "personas": 0,
@@ -112,8 +113,8 @@ def leer(datos: bytes | str) -> dict:
             "filas": len(personas), "sin_estado_correo": "estado_correo" not in mapa}
 
 
-def convertir(datos: bytes | str, empresas: dict[str, dict] | None = None, *, solo_verificados: bool = True,
-              filtrar_cargos: bool = True, maximo: int = ap.MAX_POR_EMPRESA, fecha: str = "") -> dict:
+def convertir(datos: bytes | str, empresas: dict[str, dict] | None = None, *, solo_verificados: bool = False,
+              filtrar_cargos: bool = False, maximo: int = 0, quitar_repetidos: bool = False, fecha: str = "") -> dict:
     """Filas de la hoja «Contactos» y descartados con su motivo.
 
     `empresas`: {nombre de la empresa en Apollo: {"razon_social": ..., "ruc": ...}} que escribió el usuario.
@@ -128,13 +129,10 @@ def convertir(datos: bytes | str, empresas: dict[str, dict] | None = None, *, so
         base = {"razon_social": razon, "first_name": p["first_name"] or p["nombre"], "cargo": p["cargo"],
                 "correo": p["correo"]}
         clave = ap.norm(p["correo"]).strip() or p["id"]
-        if clave in vistos:
+        if quitar_repetidos and clave in vistos:
             descartados.append({**base, "motivo": "Repetido"})
             continue
         vistos.add(clave)
-        if not p["correo"]:
-            descartados.append({**base, "motivo": "Sin correo"})
-            continue
         if solo_verificados and not leido["sin_estado_correo"] and not verificado(p["estado_correo"]):
             descartados.append({**base, "motivo": f"Correo no verificado ({p['estado_correo'] or 'sin estado'})"})
             continue
@@ -145,8 +143,13 @@ def convertir(datos: bytes | str, empresas: dict[str, dict] | None = None, *, so
         grupos.setdefault(razon, []).append((pr if pr is not None else -1, p, dato, razon))
 
     filas = []
+    ordenar = filtrar_cargos or bool(maximo)       # sin filtros se respeta el orden del archivo tal cual
+    if not ordenar:
+        grupos = {"": [x for lista in grupos.values() for x in lista]}
+        grupos[""].sort(key=lambda x: x[1]["_n"])
     for razon, lista in grupos.items():
-        lista.sort(key=lambda x: -x[0])                       # estable: dentro del mismo nivel, el orden del archivo
+        if ordenar:
+            lista.sort(key=lambda x: -x[0])                   # estable: dentro del mismo nivel, el orden del archivo
         for i, (_, p, dato, razon) in enumerate(lista):
             base = {"razon_social": razon, "first_name": p["first_name"], "cargo": p["cargo"], "correo": p["correo"]}
             if maximo and i >= maximo:
@@ -156,7 +159,8 @@ def convertir(datos: bytes | str, empresas: dict[str, dict] | None = None, *, so
                                          "ciudad", "departamento", "pais")}
             fila = ap.fila_contacto({"id": p["id"]}, persona,
                                     {"razon_social": razon, "ruc": (dato.get("ruc") or "").strip()}, fecha)
-            if not verificado(p["estado_correo"]):
-                fila["estatus"] = f"Correo {p['estado_correo'].lower()}" if p["estado_correo"] else "Correo sin verificar"
+            if p["estado_correo"] and not verificado(p["estado_correo"]):
+                fila["estatus"] = f"Correo {p['estado_correo'].lower()}"   # vacío o «Verified»: «Correo verificado»
             filas.append(fila)
-    return {"filas": filas, "descartados": descartados, "empresas": len(grupos), "leidas": leido["filas"]}
+    return {"filas": filas, "descartados": descartados, "empresas": len({f["razon_social"] for f in filas}),
+            "leidas": leido["filas"]}

@@ -674,12 +674,11 @@
         <div x-show="ct.vista === 'csv'">
           <div class="panel">
             <h2>Convertir un archivo descargado de Apollo</h2>
-            <p class="chico muted" style="margin:.3rem 0 .9rem; max-width:80ch">Sube el <b>.csv</b> que exportas desde Apollo (trae decenas de columnas que no se usan). Sale la hoja <b>Contactos</b> con sus 18 columnas en el orden final, AREA y ROLE clasificados y la columna de Salesforce en blanco. No gasta créditos: los correos ya vienen en el archivo.</p>
+            <p class="chico muted" style="margin:.3rem 0 .9rem; max-width:80ch">Sube el <b>.csv</b> que exportas desde Apollo con los contactos ya elegidos (trae decenas de columnas que no se usan). Salen <b>todos</b>, en el mismo orden, con las 18 columnas de la hoja <b>Contactos</b>, AREA y ROLE clasificados y Salesforce en blanco. No gasta créditos.</p>
             <label class="btn btn-tinta" style="cursor:pointer">
               <svg aria-hidden="true"><use href="#i-subir"/></svg><span x-text="csv.leyendo ? 'Leyendo…' : (csv.nombre ? 'Cambiar archivo' : 'Elegir archivo .csv')"></span>
               <input type="file" accept=".csv,text/csv" style="display:none" @change="leerCsvApollo($event)" :disabled="csv.leyendo"></label>
             <span class="chico muted" style="margin-left:.6rem" x-show="csv.nombre" x-text="`${csv.nombre}: ${csv.filas} personas de ${csv.empresas.length} empresas (${csv.columnas} columnas en el archivo)`"></span>
-            <div class="aviso" style="margin-top:.9rem" x-show="csv.sinEstado"><span>El archivo no trae «Email Status»: no se puede filtrar por correo verificado.</span></div>
           </div>
 
           <template x-if="csv.empresas.length">
@@ -703,20 +702,17 @@
               </div>
 
               <div class="panel" style="margin-top:1rem">
-                <h3>Criterios</h3>
+                <h3>Archivo final</h3>
                 <div style="display:flex; gap:1.2rem; flex-wrap:wrap; margin:.5rem 0 .9rem">
-                  <label class="check"><input type="checkbox" x-model="csv.soloVerificados" @change="vistaCsvApollo()" :disabled="csv.sinEstado"> Solo correo verificado</label>
-                  <label class="check"><input type="checkbox" x-model="csv.filtrarCargos" @change="vistaCsvApollo()"> Quitar RRHH, finanzas, servicios y cargos de apoyo</label>
-                  <label class="check"><input type="checkbox" x-model="csv.limitar" @change="vistaCsvApollo()"> Máximo 15 por empresa (primero los cargos altos comerciales)</label>
                   <label class="check"><input type="checkbox" x-model="csv.encabezados"> Encabezados al copiar</label>
                 </div>
                 <div style="display:flex; gap:.6rem; flex-wrap:wrap; align-items:center">
-                  <button class="btn" type="button" @click="vistaCsvApollo()" :disabled="csv.trabajando">Ver resultado</button>
+                  <button class="btn" type="button" @click="vistaCsvApollo()" :disabled="csv.trabajando">Actualizar vista</button>
                   <button class="btn btn-tinta" type="button" @click="copiarCsvApollo()" :disabled="csv.trabajando">
                     <svg aria-hidden="true"><use href="#i-copiar"/></svg>Copiar para Excel</button>
                   <button class="btn" type="button" @click="descargarCsvApollo()" :disabled="csv.trabajando">
                     <svg aria-hidden="true"><use href="#i-bajar"/></svg>Descargar Excel</button>
-                  <span class="chico muted" x-show="csv.vista" x-text="csv.vista ? `${csv.vista.filas.length} contactos de ${csv.vista.empresas} empresas · ${csv.vista.descartados.length} descartados` : ''"></span>
+                  <span class="chico muted" x-show="csv.vista" x-text="csv.vista ? `${csv.vista.filas.length} contactos de ${csv.vista.empresas} empresas` : ''"></span>
                 </div>
               </div>
 
