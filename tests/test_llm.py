@@ -31,6 +31,7 @@ class FakeModels:
 def cliente(*respuestas):
     llm = GeminiLLM("clave", "modelo-base", min_interval=0)
     llm._client = SimpleNamespace(models=FakeModels(*respuestas))
+    llm._vigentes = []          # sin red: no se consultan los modelos de la clave
     return llm
 
 
@@ -148,3 +149,26 @@ def test_listar_modelos_con_clave_mala_da_un_mensaje_claro(monkeypatch):
     monkeypatch.setattr(genai, "Client", falla)
     with pytest.raises(LLMError, match="rechazó la clave"):
         list_models("mala")
+
+
+def test_si_el_modelo_ya_no_existe_pasa_al_respaldo_sin_esperar():
+    llm = cliente(Exception("404 NOT_FOUND: models/gemini-flash-lite-latest is not found for API version v1"),
+                  respuesta("ok"))
+    llm.respaldos = ["respaldo-1"]
+    assert llm("p") == "ok" and llm.last_model == "respaldo-1"
+    assert llm._client.models.modelos == ["modelo-base", "respaldo-1"]
+
+
+def test_si_ninguno_existe_usa_los_vigentes_de_la_clave():
+    llm = cliente(Exception("404 NOT_FOUND"), Exception("404 NOT_FOUND"), respuesta("ok"))
+    llm.respaldos = ["viejo"]
+    llm._vigentes = None
+    llm._descubrir = lambda: ["gemini-4.1-flash-lite"]
+    assert llm("p") == "ok" and llm.last_model == "gemini-4.1-flash-lite"
+
+
+def test_elegir_modelos_prefiere_flash_lite_nuevos_sin_previews():
+    from core.llm import elegir_modelos
+    nombres = ["gemini-3.5-flash", "gemini-3.5-flash-lite", "gemini-4.0-flash-lite", "gemini-4.1-flash-lite-preview-09",
+               "gemini-4.0-pro", "gemini-4.0-flash"]
+    assert elegir_modelos(nombres) == ["gemini-4.0-flash-lite", "gemini-3.5-flash-lite", "gemini-4.0-flash"]

@@ -65,6 +65,29 @@ def _saturado(msg: str) -> bool:
             or "timed out" in low or "timeout" in low)
 
 
+def _no_existe(msg: str) -> bool:
+    """El modelo ya no existe para la clave (Google retira alias como «gemini-flash-lite-latest»)."""
+    low = msg.lower()
+    return "404" in msg or "not_found" in low or "not found" in low or "is not supported for generatecontent" in low
+
+
+def _version(nombre: str) -> tuple:
+    import re
+    m = re.search(r"(\d+(?:\.\d+)?)", nombre)
+    return (float(m.group(1)) if m else 0.0,)
+
+
+def elegir_modelos(nombres: list[str], maximo: int = 3) -> list[str]:
+    """De los modelos vigentes de la clave, los mejores para leer y devolver JSON con cuota gratis:
+    primero los flash-lite (rápidos, con más cuota), luego los flash; los más nuevos primero, sin previews."""
+    def apto(n):
+        return "flash" in n and not any(t in n for t in ("preview", "exp", "thinking", "8b", "001", "002"))
+
+    lite = sorted((n for n in nombres if apto(n) and "lite" in n), key=_version, reverse=True)
+    flash = sorted((n for n in nombres if apto(n) and "lite" not in n), key=_version, reverse=True)
+    return (lite + flash)[:maximo]
+
+
 class GeminiLLM:
     def __init__(self, api_key: str, model: str, min_interval: float = 4.5, max_retries: int = 5,
                  respaldos: list[str] | tuple = (), timeout_s: float = 90):
@@ -73,7 +96,8 @@ class GeminiLLM:
         self.model = model
         self.min_interval = min_interval
         self.max_retries = max_retries
-        self.respaldos = list(respaldos)   # modelos a usar si el pedido está saturado
+        self.respaldos = list(respaldos)   # modelos a usar si el pedido está saturado o ya no existe
+        self._vigentes: list[str] | None = None   # modelos descubiertos con la clave cuando los configurados no existen
         self.calls = 0
         self._client = None
         self._last = 0.0
@@ -130,8 +154,11 @@ class GeminiLLM:
         pedido = model or self.model
         cola = [pedido] + [m for m in self.respaldos if m and m != pedido]
         ultimo_error = ""
-        for i, actual in enumerate(cola):
-            hay_respaldo = i < len(cola) - 1
+        i = 0
+        while i < len(cola):
+            actual = cola[i]
+            i += 1
+            hay_respaldo = i < len(cola)
             for intento in range(self.max_retries):
                 self._pace()
                 try:
@@ -142,6 +169,13 @@ class GeminiLLM:
                     return resp.text or ""
                 except Exception as exc:  # noqa: BLE001
                     msg = ultimo_error = str(exc)
+                    # El modelo ya no existe (o no tiene cuota gratis): se pasa al siguiente sin esperar. Si se
+                    # acaban los configurados, se buscan los vigentes de la clave y se usa el mejor.
+                    if _no_existe(msg) or "limit: 0" in msg.lower():
+                        if not hay_respaldo:
+                            nuevos = [m for m in self._descubrir() if m not in cola]
+                            cola.extend(nuevos)
+                        break
                     # Saturado y con respaldo disponible: tras 2 intentos se pasa al siguiente modelo.
                     if _saturado(msg) and hay_respaldo and intento >= 1:
                         break
@@ -154,3 +188,16 @@ class GeminiLLM:
                         raise LLMError(_friendly(msg)) from exc
                     time.sleep(min(60, (3 if _saturado(msg) else 8) * 2 ** intento))
         raise LLMError(_friendly(ultimo_error) if ultimo_error else "No se pudo completar la llamada a Gemini.")
+
+    def _descubrir(self) -> list[str]:
+        """Una sola vez por proceso: pregunta a Google qué modelos tiene la clave y elige los mejores."""
+        if self._vigentes is None:
+            try:
+                self._vigentes = elegir_modelos(list_models(self.api_key))
+            except Exception:  # noqa: BLE001
+                self._vigentes = []
+            if self._vigentes:
+                import logging
+                logging.getLogger(__name__).warning("Modelos configurados no disponibles; se usan: %s",
+                                                    ", ".join(self._vigentes))
+        return self._vigentes

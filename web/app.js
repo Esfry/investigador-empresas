@@ -1,7 +1,7 @@
 /* Investigador de empresas — lógica de la página (Alpine.js). */
 
 // Debe coincidir con VERSION en server/main.py. Si no, el servidor sigue corriendo código viejo.
-const VERSION_WEB = "2.7";
+const VERSION_WEB = "2.8";
 // Huella de esta copia de la página (la pone el servidor en el enlace a app.js). Si el servidor publica
 // otra, la página abierta pide recargar.
 const BUILD_WEB = (() => { try { return new URL(document.currentScript.src).searchParams.get("v") || ""; } catch { return ""; } })();
@@ -415,7 +415,7 @@ document.addEventListener("alpine:init", () => {
     get siguientes() {
       const t = this.trabajo;
       if (!t || this.activo || !t.resultados?.length) return [];
-      const infra = { id: "infra", titulo: "Infraestructura de su casa matriz directa", desc: "Plantas, centrales, sedes y almacenes de la casa matriz." };
+      const infra = { id: "infra", titulo: "Infraestructura de su casa matriz directa", desc: "Plantas, centrales, subestaciones, almacenes y puertos de la casa matriz." };
       if (t.bloque === "perfil") return [
         { id: "grupo", titulo: "Grupo empresarial", desc: "Las filiales de su casa matriz directa, con la matriz que encontró este Perfilamiento." },
         { ...infra, titulo: "Infraestructura de sus casas matrices" }];

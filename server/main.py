@@ -45,7 +45,7 @@ DESTACADAS = {"perfil": LLM_KEYS_PERFIL + ["perfilamiento", "observaciones"],
 
 log = logging.getLogger("investigador")
 WEB = ROOT / "web"
-VERSION = "2.7"
+VERSION = "2.8"
 
 
 def huella_web() -> str:
@@ -70,7 +70,7 @@ INFO_BLOQUES = {
               "sale": "Una fila por filial", "objetivo": "la casa matriz directa de la empresa"},
     "infra": {"nombre": "Infraestructura", "icono": "planta",
               "desc": "Las instalaciones operativas de la casa matriz directa: plantas, centrales, subestaciones, "
-                      "sedes, almacenes y puertos, con los activos críticos y pruebas NDT que sugiere la IA.",
+                      "almacenes, puertos y líneas de transmisión (sin oficinas ni puntos de venta), con los activos críticos y pruebas NDT que sugiere la IA.",
               "sale": "Una fila por instalación", "objetivo": "la casa matriz directa"},
 }
 
