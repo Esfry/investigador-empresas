@@ -130,3 +130,27 @@ def test_endpoints(tmp_path):
     assert libro.sheetnames == ["Contactos"]
     assert [c.value for c in libro["Contactos"][1]] == [lbl for _, lbl in ap.COLUMNAS]
     assert c.post("/api/contactos-csv/leer", headers=H, json={"texto": "x,y\n1,2"}).status_code == 400
+
+
+def test_filas_guardadas_por_excel_en_una_sola_celda():
+    """Contactos_Starkist_Co.csv (11-nov-2026): encabezados normales, pero cada fila entera entre comillas en UNA celda."""
+    import csv
+    import io
+    lineas = CSV.lstrip("﻿").splitlines()
+    buf = io.StringIO()
+    w = csv.writer(buf, lineterminator="\r\n")
+    buf.write(lineas[0] + "\r\n")
+    for l in lineas[1:]:
+        w.writerow([l])
+    r = apollo_csv.convertir(buf.getvalue().encode("utf-8"))
+    assert len(r["filas"]) == 7 and r["filas"][0]["first_name"] == "Ana" and r["filas"][0]["cargo"] == "Gerente Comercial"
+    assert r["filas"][0]["ciudad"] == "Quito" and r["filas"][0]["linkedin"] == "http://www.linkedin.com/in/ana"
+
+
+def test_estatus_en_espanol_y_sin_correo():
+    texto = ("First Name,Last Name,Title,Company Name,Email,Email Status\n"
+             "Bryan,Quezada,Quality Monitor,StarKist Co.,b@s.com,Extrapolated\n"
+             "Juan Carlos,Neira,Chief of Operations,StarKist Co.,,Unavailable\n")
+    f = apollo_csv.convertir(texto)["filas"]
+    assert [x["estatus"] for x in f] == ["Correo extrapolado", "Sin correo"]
+    assert f[1]["correo"] == "No encontrado"

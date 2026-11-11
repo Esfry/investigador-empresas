@@ -34,6 +34,10 @@ ALIAS = {
     "dominio": ["website", "company website", "domain"],
 }
 OBLIGATORIAS = ("cargo", "empresa", "correo")
+# Estado del correo en Apollo → ESTATUS de la hoja (Verified = «Correo verificado»).
+ESTADOS = {"extrapolated": "Correo extrapolado", "unavailable": "Sin correo", "guessed": "Correo adivinado",
+           "unverified": "Correo sin verificar", "bounced": "Correo rebotado", "invalid": "Correo inválido",
+           "catch-all": "Correo catch-all", "likely to engage": "Correo probable"}
 NOMBRE_CAMPO = {"cargo": "Title", "empresa": "Company", "correo": "Email"}
 
 
@@ -59,7 +63,21 @@ def _filas(texto: str) -> tuple[list[str], list[list[str]]]:
     filas = [f for f in csv.reader(io.StringIO(texto), dialecto) if any(c.strip() for c in f)]
     if not filas:
         return [], []
-    return filas[0], filas[1:]
+    encabezados, datos = filas[0], filas[1:]
+    if len(encabezados) == 1 and _delim(encabezados[0]):          # todo el archivo quedó en una columna
+        encabezados = _partir(encabezados[0])
+    if len(encabezados) > 1:
+        # Excel a veces guarda cada fila entera dentro de UNA celda entre comillas: se vuelve a partir.
+        datos = [_partir(f[0]) if len(f) == 1 and _delim(f[0]) else f for f in datos]
+    return encabezados, datos
+
+
+def _delim(celda: str) -> str:
+    return max((",", ";", "\t"), key=celda.count) if any(d in celda for d in ",;\t") else ""
+
+
+def _partir(celda: str) -> list[str]:
+    return next(csv.reader(io.StringIO(celda), delimiter=_delim(celda)), [celda])
 
 
 def mapa_columnas(encabezados: list[str]) -> dict[str, int]:
@@ -159,8 +177,10 @@ def convertir(datos: bytes | str, empresas: dict[str, dict] | None = None, *, so
                                          "ciudad", "departamento", "pais")}
             fila = ap.fila_contacto({"id": p["id"]}, persona,
                                     {"razon_social": razon, "ruc": (dato.get("ruc") or "").strip()}, fecha)
-            if p["estado_correo"] and not verificado(p["estado_correo"]):
-                fila["estatus"] = f"Correo {p['estado_correo'].lower()}"   # vacío o «Verified»: «Correo verificado»
+            if not p["correo"]:
+                fila["estatus"] = "Sin correo"
+            elif p["estado_correo"] and not verificado(p["estado_correo"]):   # vacío o «Verified»: «Correo verificado»
+                fila["estatus"] = ESTADOS.get(ap.norm(p["estado_correo"]).strip(), f"Correo {p['estado_correo'].lower()}")
             filas.append(fila)
     return {"filas": filas, "descartados": descartados, "empresas": len({f["razon_social"] for f in filas}),
             "leidas": leido["filas"]}
