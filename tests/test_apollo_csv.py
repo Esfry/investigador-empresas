@@ -1,0 +1,112 @@
+"""Archivo descargado directo de Apollo → hoja «Contactos»."""
+import pytest
+
+from core import apollo as ap
+from core import apollo_csv
+
+ENC = ("First Name,Last Name,Title,Company,Company Name for Emails,Email,Email Status,Primary Email Source,"
+       "Seniority,Departments,Work Direct Phone,Mobile Phone,Corporate Phone,# Employees,Industry,Keywords,"
+       "Person Linkedin Url,Website,Company Linkedin Url,City,State,Country,Company Address,Technologies,"
+       "Annual Revenue,Apollo Contact Id,Apollo Account Id")
+
+
+def fila(nombre, apellido, cargo, empresa, correo, estado="Verified", movil="", directo="", id_=""):
+    return (f'{nombre},{apellido},"{cargo}",{empresa},{empresa},{correo},{estado},Apollo,Director,Sales,{directo},'
+            f'{movil},+593 2 000,500,mining,"acero, minería",http://www.linkedin.com/in/{nombre.lower()},'
+            f'http://www.adelca.com,http://www.linkedin.com/company/adelca,Quito,Pichincha,Ecuador,"Av. X",'
+            f'"Salesforce, Outlook",1000000,{id_ or nombre},acc1')
+
+
+def archivo(*filas):
+    return "﻿" + "\n".join([ENC, *filas]) + "\n"
+
+
+CSV = archivo(
+    fila("Ana", "Pérez", "Gerente Comercial", "ADELCA", "ana@adelca.com", movil="+593 99 111"),
+    fila("Luis", "Mora", "Jefe de Recursos Humanos", "ADELCA", "luis@adelca.com"),
+    fila("Eva", "Ruiz", "Contadora General", "ADELCA", "eva@adelca.com"),
+    fila("Juan", "Paz", "Ingeniero de Mantenimiento", "ADELCA", "juan@adelca.com", estado="Unavailable"),
+    fila("Rosa", "Gil", "Supervisora de Producción", "ADELCA", "rosa@adelca.com", directo="+593 2 555"),
+    fila("Ana", "Pérez", "Gerente Comercial", "ADELCA", "ANA@adelca.com"),
+    fila("Pablo", "Vega", "CEO", "Novacero", "pablo@novacero.com"),
+)
+
+
+def test_lee_las_columnas_utiles_y_las_empresas():
+    r = apollo_csv.leer(CSV)
+    assert r["columnas"] == 27 and r["filas"] == 7
+    assert {e["apollo"]: e["personas"] for e in r["empresas"]} == {"ADELCA": 6, "Novacero": 1}
+
+
+def test_convierte_al_formato_de_contactos():
+    r = apollo_csv.convertir(CSV, {"ADELCA": {"razon_social": "ACERIA DEL ECUADOR C.A. ADELCA", "ruc": "1790103022001"}},
+                             fecha="11/11/2026")
+    por_correo = {f["correo"]: f for f in r["filas"]}
+    assert set(por_correo) == {"ana@adelca.com", "rosa@adelca.com", "pablo@novacero.com"}
+    ana = por_correo["ana@adelca.com"]
+    assert set(ana) >= {k for k, _ in ap.COLUMNAS}
+    assert (ana["fecha"], ana["plataforma"], ana["razon_social"], ana["ruc"], ana["salesforce"]) == \
+        ("11/11/2026", "Apollo", "ACERIA DEL ECUADOR C.A. ADELCA", "1790103022001", "")
+    assert (ana["first_name"], ana["last_name"], ana["nombre"], ana["celular"]) == ("Ana", "Pérez", "Ana Pérez", "+593 99 111")
+    assert ana["linkedin"] == "http://www.linkedin.com/in/ana" and ana["ciudad"] == "Quito" and ana["pais"] == "Ecuador"
+    assert ana["area"] and ana["role"] and ana["estatus"] == "Correo verificado"
+    assert por_correo["rosa@adelca.com"]["celular"] == "+593 2 555"          # sin móvil: el directo
+    assert por_correo["pablo@novacero.com"]["razon_social"] == "Novacero"    # sin razón social: la de Apollo
+    assert por_correo["pablo@novacero.com"]["ruc"] == ""
+    motivos = {d["correo"].lower(): d["motivo"] for d in r["descartados"]}
+    assert "Recursos" in motivos["luis@adelca.com"] or "RRHH" in motivos["luis@adelca.com"]
+    assert motivos["eva@adelca.com"] == "Contabilidad o finanzas"
+    assert motivos["juan@adelca.com"].startswith("Correo no verificado")
+    assert motivos["ana@adelca.com"] == "Repetido"
+
+
+def test_primero_los_cargos_altos_y_maximo_por_empresa():
+    r = apollo_csv.convertir(CSV, maximo=1)
+    adelca = [f for f in r["filas"] if f["razon_social"] == "ADELCA"]
+    assert [f["correo"] for f in adelca] == ["ana@adelca.com"]
+    assert any(d["motivo"] == "Pasa de 1 por empresa" for d in r["descartados"])
+
+
+def test_sin_filtros_entra_todo_lo_que_tiene_correo():
+    r = apollo_csv.convertir(CSV, solo_verificados=False, filtrar_cargos=False, maximo=0)
+    assert len(r["filas"]) == 6
+    juan = next(f for f in r["filas"] if f["correo"] == "juan@adelca.com")
+    assert juan["estatus"] == "Correo unavailable"
+
+
+def test_punto_y_coma_y_codificacion_de_excel():
+    texto = "Nombre;Apellido;Cargo;Empresa;Correo;Estado del correo\nMaría;Núñez;Gerente de Operaciones;Holcim;m@h.com;Verified\n"
+    r = apollo_csv.convertir(texto.encode("cp1252"))
+    assert r["filas"][0]["first_name"] == "María" and r["filas"][0]["cargo"] == "Gerente de Operaciones"
+
+
+def test_archivo_que_no_es_de_apollo():
+    with pytest.raises(ValueError, match="faltan las columnas"):
+        apollo_csv.leer("a,b,c\n1,2,3\n")
+
+
+def test_endpoints(tmp_path):
+    from fastapi.testclient import TestClient
+
+    from core.config import Settings
+    from server.main import create_app
+    app = create_app(Settings(db_path=str(tmp_path / "t.db"), usuarios=("Esteban", "Nicolas"), admin="Esteban"),
+                     iniciar_cola=False, llm=lambda *a, **k: "{}")
+    c = TestClient(app)
+    H = {"X-Requested-With": "investigador"}
+    assert c.post("/api/ingresar", headers=H, json={"usuario": "Nicolas"}).status_code == 200
+    r = c.post("/api/contactos-csv/leer", headers=H, json={"texto": CSV, "nombre": "export.csv"}).json()
+    assert r["filas"] == 7 and r["empresas"][0]["apollo"] == "ADELCA"
+    cuerpo = {"texto": CSV, "nombre": "export.csv", "empresas": {"ADELCA": {"razon_social": "ADELCA C.A.", "ruc": "1790103022001"}}}
+    t = c.post("/api/contactos-csv/convertir", headers=H, json={**cuerpo, "formato": "tsv", "encabezados": True}).json()
+    lineas = t["texto"].splitlines()
+    assert lineas[0].split("\t") == [lbl for _, lbl in ap.COLUMNAS] and t["filas"] == 3
+    x = c.post("/api/contactos-csv/convertir", headers=H, json={**cuerpo, "formato": "xlsx"})
+    assert x.status_code == 200 and x.content[:2] == b"PK"
+    from io import BytesIO
+
+    from openpyxl import load_workbook
+    libro = load_workbook(BytesIO(x.content))
+    assert libro.sheetnames == ["Contactos", "Descartados"]
+    assert [c.value for c in libro["Contactos"][1]] == [lbl for _, lbl in ap.COLUMNAS]
+    assert c.post("/api/contactos-csv/leer", headers=H, json={"texto": "x,y\n1,2"}).status_code == 400

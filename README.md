@@ -201,6 +201,15 @@ cuando Google reinicia la cuota. Google ya no publica la cuota gratuita por mode
 - No entra a los buscadores de los registros oficiales (SUNAT, RUES, SII…): llega a ellos solo si están
   indexados. Las guías de `guias/` apuntan las búsquedas a esas fuentes con `site:`.
 
+## Contactos desde un archivo de Apollo
+
+En **Contactos → Desde archivo de Apollo** se sube el `.csv` que se descarga directo de Apollo (con todas sus
+columnas). La app se queda con las 18 columnas de la hoja Contactos en su orden, aplica los mismos criterios
+de la búsqueda (correo verificado, sin RRHH ni finanzas, máximo 15 por empresa con los cargos altos
+comerciales primero), clasifica AREA y ROLE y deja Salesforce en blanco. Antes de generar se escribe la
+razón social y el RUC de cada empresa (las ya trabajadas vienen llenas). Sale para copiar o como Excel con una
+hoja «Descartados». No gasta créditos.
+
 ## Guías de investigación (las «skills» del agente)
 
 En `guias/` hay un `.md` por investigación (perfil, grupo, infra), por país y por sector. Dicen dónde

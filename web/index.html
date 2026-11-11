@@ -29,6 +29,7 @@
     <symbol id="i-atras" viewBox="0 0 24 24"><path d="M19 12H5m5-5-5 5 5 5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
     <symbol id="i-copiar" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="2" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3" fill="none" stroke="currentColor" stroke-width="1.8"/></symbol>
     <symbol id="i-bajar" viewBox="0 0 24 24"><path d="M12 4v11m-5-5 5 5 5-5M5 20h14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-subir" viewBox="0 0 24 24"><path d="M12 16V5m-5 5 5-5 5 5M5 19h14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
     <symbol id="i-ok" viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></symbol>
     <symbol id="i-alerta" viewBox="0 0 24 24"><path d="M12 4 2.8 20h18.4z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M12 10v4.5M12 17.3v.2" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></symbol>
     <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
@@ -470,7 +471,7 @@
 
     <!-- ============================================================ CONTACTOS -->
     <section x-show="vista === 'contactos'">
-      <div class="aviso error" x-show="!claveApollo" style="margin-bottom:1.2rem">
+      <div class="aviso error" x-show="!claveApollo && ct.vista !== 'csv'" style="margin-bottom:1.2rem">
         <svg aria-hidden="true"><use href="#i-alerta"/></svg>
         <span>El servidor no tiene la clave de Apollo (<code>APOLLO_API_KEY</code>). Sin ella no se pueden buscar contactos.</span>
       </div>
@@ -484,6 +485,7 @@
             <div class="segmentos" role="group" aria-label="Qué ver">
               <button type="button" :aria-pressed="ct.vista === 'actual'" @click="verVistaCt('actual')">Grupo actual</button>
               <button type="button" :aria-pressed="ct.vista === 'historial'" @click="verVistaCt('historial')">Historial<span class="num" x-show="ct.datos?.n_lotes" x-text="' (' + ct.datos?.n_lotes + ')'"></span></button>
+              <button type="button" :aria-pressed="ct.vista === 'csv'" @click="verVistaCt('csv')">Desde archivo de Apollo</button>
             </div>
             <button class="btn" type="button" x-show="ct.vista === 'actual' && (ctEmpresas.length || ct.pendientes.length || ct.texto.trim())" @click="abrirTerminar()">
               <svg aria-hidden="true"><use href="#i-ok"/></svg>Terminar grupo y limpiar</button>
@@ -664,6 +666,77 @@
                   </tbody>
                 </table>
               </div>
+            </div>
+          </template>
+        </div>
+
+        <!-- ---------------- archivo descargado de Apollo (.csv) -->
+        <div x-show="ct.vista === 'csv'">
+          <div class="panel">
+            <h2>Convertir un archivo descargado de Apollo</h2>
+            <p class="chico muted" style="margin:.3rem 0 .9rem; max-width:80ch">Sube el <b>.csv</b> que exportas desde Apollo (trae decenas de columnas que no se usan). Sale la hoja <b>Contactos</b> con sus 18 columnas en el orden final, AREA y ROLE clasificados y la columna de Salesforce en blanco. No gasta créditos: los correos ya vienen en el archivo.</p>
+            <label class="btn btn-tinta" style="cursor:pointer">
+              <svg aria-hidden="true"><use href="#i-subir"/></svg><span x-text="csv.leyendo ? 'Leyendo…' : (csv.nombre ? 'Cambiar archivo' : 'Elegir archivo .csv')"></span>
+              <input type="file" accept=".csv,text/csv" style="display:none" @change="leerCsvApollo($event)" :disabled="csv.leyendo"></label>
+            <span class="chico muted" style="margin-left:.6rem" x-show="csv.nombre" x-text="`${csv.nombre}: ${csv.filas} personas de ${csv.empresas.length} empresas (${csv.columnas} columnas en el archivo)`"></span>
+            <div class="aviso" style="margin-top:.9rem" x-show="csv.sinEstado"><span>El archivo no trae «Email Status»: no se puede filtrar por correo verificado.</span></div>
+          </div>
+
+          <template x-if="csv.empresas.length">
+            <div>
+              <div class="panel" style="margin-top:1rem">
+                <h3>Empresas del archivo</h3>
+                <p class="chico muted" style="margin:.3rem 0 .8rem">Escribe la razón social y el RUC como van en el Excel. Si lo dejas vacío, queda el nombre de Apollo y el RUC en blanco. Las que ya trabajaron en Contactos vienen llenas.</p>
+                <div class="tabla-marco"><table class="simple">
+                  <thead><tr><th>En Apollo</th><th class="num">Personas</th><th>Razón social</th><th>RUC / NIT</th></tr></thead>
+                  <tbody>
+                    <template x-for="e in csv.empresas" :key="e.apollo">
+                      <tr>
+                        <td><b x-text="e.apollo"></b><small class="muted bloque" x-text="e.dominio || ''"></small></td>
+                        <td class="num" x-text="e.personas"></td>
+                        <td><input type="text" x-model="e.razon_social" :placeholder="e.apollo" aria-label="Razón social" @input="csv.vista = null"></td>
+                        <td><input type="text" x-model="e.ruc" placeholder="opcional" aria-label="RUC o NIT" @input="csv.vista = null"></td>
+                      </tr>
+                    </template>
+                  </tbody>
+                </table></div>
+              </div>
+
+              <div class="panel" style="margin-top:1rem">
+                <h3>Criterios</h3>
+                <div style="display:flex; gap:1.2rem; flex-wrap:wrap; margin:.5rem 0 .9rem">
+                  <label class="check"><input type="checkbox" x-model="csv.soloVerificados" @change="vistaCsvApollo()" :disabled="csv.sinEstado"> Solo correo verificado</label>
+                  <label class="check"><input type="checkbox" x-model="csv.filtrarCargos" @change="vistaCsvApollo()"> Quitar RRHH, finanzas, servicios y cargos de apoyo</label>
+                  <label class="check"><input type="checkbox" x-model="csv.limitar" @change="vistaCsvApollo()"> Máximo 15 por empresa (primero los cargos altos comerciales)</label>
+                  <label class="check"><input type="checkbox" x-model="csv.encabezados"> Encabezados al copiar</label>
+                </div>
+                <div style="display:flex; gap:.6rem; flex-wrap:wrap; align-items:center">
+                  <button class="btn" type="button" @click="vistaCsvApollo()" :disabled="csv.trabajando">Ver resultado</button>
+                  <button class="btn btn-tinta" type="button" @click="copiarCsvApollo()" :disabled="csv.trabajando">
+                    <svg aria-hidden="true"><use href="#i-copiar"/></svg>Copiar para Excel</button>
+                  <button class="btn" type="button" @click="descargarCsvApollo()" :disabled="csv.trabajando">
+                    <svg aria-hidden="true"><use href="#i-bajar"/></svg>Descargar Excel</button>
+                  <span class="chico muted" x-show="csv.vista" x-text="csv.vista ? `${csv.vista.filas.length} contactos de ${csv.vista.empresas} empresas · ${csv.vista.descartados.length} descartados` : ''"></span>
+                </div>
+              </div>
+
+              <template x-if="csv.vista">
+                <div class="tabla-marco ct-tabla" style="margin-top:1rem">
+                  <table class="simple">
+                    <thead><tr><th>Razón social</th><th>RUC</th><th>Nombre</th><th>Cargo</th><th>Correo</th><th>AREA</th><th>ROLE</th><th>Estatus</th></tr></thead>
+                    <tbody>
+                      <template x-for="f in csv.vista.filas" :key="f.id">
+                        <tr><td x-text="f.razon_social"></td><td x-text="f.ruc"></td><td x-text="f.nombre"></td><td x-text="f.cargo"></td>
+                            <td x-text="f.correo"></td><td x-text="f.area"></td><td x-text="f.role"></td><td x-text="f.estatus"></td></tr>
+                      </template>
+                      <template x-for="(d, i) in csv.vista.descartados" :key="'d' + i">
+                        <tr class="muted"><td x-text="d.razon_social"></td><td></td><td x-text="d.first_name"></td><td x-text="d.cargo"></td>
+                            <td x-text="d.correo"></td><td colspan="3" x-text="'Descartado: ' + d.motivo"></td></tr>
+                      </template>
+                    </tbody>
+                  </table>
+                </div>
+              </template>
             </div>
           </template>
         </div>

@@ -23,6 +23,7 @@ from pydantic import BaseModel, Field
 from starlette.middleware.sessions import SessionMiddleware
 
 from core import apollo as ap
+from core import apollo_csv
 from core import columnas as columnas_hoja
 from core.config import ROOT, Settings
 from core.db import DB, inicio_dia_bogota, inicio_dia_cuota, inicio_mes_bogota
@@ -132,6 +133,25 @@ class ColumnaIn(BaseModel):
 
 class ColumnasIn(BaseModel):
     columnas: list[ColumnaIn] = Field(max_length=60)
+
+
+class ArchivoApollo(BaseModel):
+    texto: str = Field(max_length=apollo_csv.MAX_BYTES)
+    nombre: str = Field(default="", max_length=200)
+
+
+class EmpresaCsv(BaseModel):
+    razon_social: str = Field(default="", max_length=300)
+    ruc: str = Field(default="", max_length=40)
+
+
+class ConvertirApollo(ArchivoApollo):
+    empresas: dict[str, EmpresaCsv] = Field(default_factory=dict)
+    solo_verificados: bool = True
+    filtrar_cargos: bool = True
+    maximo: int = Field(default=ap.MAX_POR_EMPRESA, ge=0, le=1000)
+    formato: str = "json"           # json (vista previa) | tsv (copiar) | xlsx
+    encabezados: bool = False
 
 
 class TextoEmpresas(BaseModel):
@@ -778,6 +798,64 @@ def create_app(settings: Settings | None = None, *, db: DB | None = None, llm=No
         db.set_setting("apollo:solo_admin", "1" if datos.solo_admin else "0")
         db.set_setting("apollo:precio_credito", str(datos.precio_credito))
         return ajustes_apollo()
+
+    # ------------------------------------------------------------ archivo descargado de Apollo (.csv)
+    def _conocidas() -> dict[str, dict]:
+        """Razón social y RUC de empresas ya trabajadas en Contactos, por su nombre (para prellenar)."""
+        out = {}
+        for r in db.contactos_lista(2000, lote="*"):
+            dato = {"razon_social": r.get("razon_social") or "", "ruc": r.get("ruc") or ""}
+            for nombre in (r.get("razon_social"), (r.get("org_info") or {}).get("nombre"),
+                           (r.get("empresa") or {}).get("nombre_busqueda")):
+                if nombre:
+                    out.setdefault(ap.norm(nombre).strip(), dato)
+            for c in r.get("contactos") or []:
+                if c.get("empresa_apollo"):
+                    out.setdefault(ap.norm(c["empresa_apollo"]).strip(), dato)
+        return out
+
+    @app.post("/api/contactos-csv/leer")
+    def contactos_csv_leer(datos: ArchivoApollo, usuario: str = Depends(usuario_actual)):
+        try:
+            leido = apollo_csv.leer(datos.texto)
+        except ValueError as exc:
+            raise HTTPException(400, str(exc)) from exc
+        conocidas = _conocidas()
+        empresas = []
+        for e in sorted(leido["empresas"], key=lambda x: -x["personas"]):
+            dato = conocidas.get(ap.norm(e["apollo"]).strip(), {})
+            empresas.append({**e, "razon_social": dato.get("razon_social", ""), "ruc": dato.get("ruc", ""),
+                             "conocida": bool(dato)})
+        return {"empresas": empresas, "filas": leido["filas"], "columnas": leido["columnas"],
+                "sin_estado_correo": leido["sin_estado_correo"]}
+
+    @app.post("/api/contactos-csv/convertir")
+    def contactos_csv_convertir(datos: ConvertirApollo, usuario: str = Depends(usuario_actual)):
+        try:
+            r = apollo_csv.convertir(datos.texto, {k: v.model_dump() for k, v in datos.empresas.items()},
+                                     solo_verificados=datos.solo_verificados, filtrar_cargos=datos.filtrar_cargos,
+                                     maximo=datos.maximo, fecha=fecha_de())
+        except ValueError as exc:
+            raise HTTPException(400, str(exc)) from exc
+        cols = [Col(k, lbl) for k, lbl in ap.COLUMNAS]
+        if datos.formato == "json":
+            return {"filas": r["filas"], "descartados": r["descartados"], "empresas": r["empresas"],
+                    "leidas": r["leidas"]}
+        if not r["filas"]:
+            raise HTTPException(400, "Con esos filtros no queda ningún contacto.")
+        if datos.formato == "tsv":
+            return {"texto": to_tsv(r["filas"], cols, headers=datos.encabezados), "filas": len(r["filas"])}
+        if datos.formato != "xlsx":
+            raise HTTPException(400, "Formato desconocido.")
+        hojas = [("Contactos", r["filas"], cols)]
+        if r["descartados"]:
+            hojas.append(("Descartados", r["descartados"], [Col("razon_social", "RAZON SOCIAL EMPRESA"),
+                                                            Col("first_name", "First Name"), Col("cargo", "CARGO"),
+                                                            Col("correo", "CORREO"), Col("motivo", "Motivo")]))
+        base = re.sub(r"[^\w.-]+", "_", Path(datos.nombre or "apollo").stem)[:60] or "apollo"
+        nombre = f"contactos_{base}_{fecha_de().replace('/', '-')}"
+        return Response(to_xlsx_bytes(hojas), media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                        headers={"Content-Disposition": f'attachment; filename="{nombre}.xlsx"'})
 
     @app.get("/api/contactos-exportar")
     def contactos_exportar(ids: str = "", formato: str = "xlsx", encabezados: int = 0, lote: str = "",

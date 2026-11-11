@@ -1,7 +1,7 @@
 /* Investigador de empresas — lógica de la página (Alpine.js). */
 
 // Debe coincidir con VERSION en server/main.py. Si no, el servidor sigue corriendo código viejo.
-const VERSION_WEB = "2.6";
+const VERSION_WEB = "2.7";
 // Huella de esta copia de la página (la pone el servidor en el enlace a app.js). Si el servidor publica
 // otra, la página abierta pide recargar.
 const BUILD_WEB = (() => { try { return new URL(document.currentScript.src).searchParams.get("v") || ""; } catch { return ""; } })();
@@ -55,6 +55,10 @@ function ctVacio() {
            abierto: null, marcados: [], buscando: "", confirmando: false, q: "", soloRec: true, elegir: null, guardado: "",
            exportSel: null, copiando: false, ajustes: { tope_dia: 100, solo_admin: false, precio_credito: 0 } };
 }
+function csvVacio() {
+  return { texto: "", nombre: "", empresas: [], filas: 0, columnas: 0, sinEstado: false, leyendo: false, trabajando: false,
+           soloVerificados: true, filtrarCargos: true, limitar: true, encabezados: false, vista: null };
+}
 function tablaVacia() { return { texto: "", empresas: [], avisos: [], leyendo: false, origen: "" }; }
 
 function leerLocal(k, d) { try { return localStorage.getItem(k) ?? d; } catch { return d; } }
@@ -82,6 +86,7 @@ document.addEventListener("alpine:init", () => {
                admin: null, hoja: "perfil", cols: [], colsCambiadas: false, guardando: false },
     // contactos (Apollo)
     ct: ctVacio(),
+    csv: csvVacio(),
     toasts: [], tema: leerLocal("tema", "auto"),
 
     async init() {
@@ -184,7 +189,7 @@ document.addEventListener("alpine:init", () => {
     async salir() {
       await api("/api/salir", { metodo: "POST" }).catch(() => {});
       this.detenerSondeo();
-      this.usuario = null; this.trabajo = null; this.admin = false; this.ajustes.admin = null; this.ct = ctVacio();
+      this.usuario = null; this.trabajo = null; this.admin = false; this.ajustes.admin = null; this.ct = ctVacio(); this.csv = csvVacio();
       const est = await api("/api/estado").catch(() => null);
       if (est) this.perfiles = est.perfiles;
     },
@@ -858,8 +863,61 @@ document.addEventListener("alpine:init", () => {
     // grupos terminados (historial de contactos)
     verVistaCt(v) {
       this.ct.vista = v; this.ct.abierto = null; this.ct.loteAbierto = null;
-      if (v === "historial") this.cargarLotes(); else this.cargarContactos();
+      if (v === "historial") this.cargarLotes(); else if (v !== "csv") this.cargarContactos();
       window.scrollTo({ top: 0 });
+    },
+    // archivo descargado de Apollo (.csv) → hoja Contactos
+    async leerCsvApollo(ev) {
+      const archivo = ev.target.files?.[0]; ev.target.value = "";
+      if (!archivo) return;
+      if (archivo.size > 8_000_000) { this.avisar("El archivo pesa más de 8 MB.", true); return; }
+      this.csv.leyendo = true;
+      try {
+        const texto = await archivo.text();
+        const r = await api("/api/contactos-csv/leer", { metodo: "POST", datos: { texto, nombre: archivo.name } });
+        Object.assign(this.csv, { texto, nombre: archivo.name, empresas: r.empresas, filas: r.filas, columnas: r.columnas,
+                                  sinEstado: r.sin_estado_correo, vista: null });
+        if (r.sin_estado_correo) this.csv.soloVerificados = false;
+        await this.vistaCsvApollo();
+      } catch (e) { this.avisar(e.message, true); }
+      finally { this.csv.leyendo = false; }
+    },
+    cuerpoCsvApollo(formato) {
+      const c = this.csv, empresas = {};
+      for (const e of c.empresas) empresas[e.apollo] = { razon_social: (e.razon_social || "").trim(), ruc: (e.ruc || "").trim() };
+      return { texto: c.texto, nombre: c.nombre, empresas, formato, solo_verificados: c.soloVerificados,
+               filtrar_cargos: c.filtrarCargos, maximo: c.limitar ? 15 : 0, encabezados: c.encabezados };
+    },
+    async vistaCsvApollo() {
+      if (!this.csv.texto) return;
+      this.csv.trabajando = true;
+      try { this.csv.vista = await api("/api/contactos-csv/convertir", { metodo: "POST", datos: this.cuerpoCsvApollo("json") }); }
+      catch (e) { this.avisar(e.message, true); }
+      finally { this.csv.trabajando = false; }
+    },
+    async copiarCsvApollo() {
+      this.csv.trabajando = true;
+      try {
+        const r = await api("/api/contactos-csv/convertir", { metodo: "POST", datos: this.cuerpoCsvApollo("tsv") });
+        await this.alPortapapeles(r.texto);
+        this.avisar(`Copiados ${r.filas} contactos. Pégalos en la primera celda libre de la hoja «Contactos».`);
+      } catch (e) { this.avisar(e.message || "No pude copiar. Usa «Descargar Excel».", true); }
+      finally { this.csv.trabajando = false; }
+    },
+    async descargarCsvApollo() {
+      this.csv.trabajando = true;
+      try {
+        const r = await fetch("/api/contactos-csv/convertir", { method: "POST", credentials: "same-origin",
+          headers: { "X-Requested-With": "investigador", "Content-Type": "application/json" },
+          body: JSON.stringify(this.cuerpoCsvApollo("xlsx")) });
+        if (!r.ok) { const c = await r.json().catch(() => ({})); throw new Error(typeof c.detail === "string" ? c.detail : "No pude generar el Excel."); }
+        const nombre = /filename="([^"]+)"/.exec(r.headers.get("content-disposition") || "")?.[1] || "contactos.xlsx";
+        const url = URL.createObjectURL(await r.blob());
+        const a = Object.assign(document.createElement("a"), { href: url, download: nombre });
+        document.body.appendChild(a); a.click(); a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 2000);
+      } catch (e) { this.avisar(e.message, true); }
+      finally { this.csv.trabajando = false; }
     },
     async cargarLotes() {
       if (!this.ct.datos) this.cargarContactos();
