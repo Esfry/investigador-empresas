@@ -1042,7 +1042,7 @@ def research_empresa(e: Empresa, *, bloque: str, llm, search, fetch, db, usuario
             res.duracion_s = time.time() - t0
             respaldo = sorted(m for m in usados if m and m not in (settings.model, mv))
             if respaldo:
-                res.notas.append(f"Gemini estaba saturado y respondió el modelo de respaldo: {', '.join(respaldo)}.")
+                res.notas.append(f"Respondió el modelo de respaldo ({', '.join(respaldo)}): el elegido estaba saturado o ya no existe. Si se repite, elige otro en Ajustes.")
                 modelo_log += f" (+respaldo {', '.join(respaldo)})"
             conteos = {"grupo": {"n_empresas": len(res.filas)}, "infra": {"n_infra": len(res.filas)}}.get(bloque, {})
             db.log(usuario=usuario, empresa=e.nombre, identificacion=e.id_num, pais=e.pais,
