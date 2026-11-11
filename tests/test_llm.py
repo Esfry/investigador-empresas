@@ -172,3 +172,10 @@ def test_elegir_modelos_prefiere_flash_lite_nuevos_sin_previews():
     nombres = ["gemini-3.5-flash", "gemini-3.5-flash-lite", "gemini-4.0-flash-lite", "gemini-4.1-flash-lite-preview-09",
                "gemini-4.0-pro", "gemini-4.0-flash"]
     assert elegir_modelos(nombres) == ["gemini-4.0-flash-lite", "gemini-3.5-flash-lite", "gemini-4.0-flash"]
+
+
+def test_un_modelo_retirado_no_se_vuelve_a_intentar():
+    llm = cliente(Exception("404 NOT_FOUND"), respuesta("a"), respuesta("b"))
+    llm.respaldos = ["respaldo-1"]
+    assert llm("p") == "a" and llm("q") == "b"
+    assert llm._client.models.modelos == ["modelo-base", "respaldo-1", "respaldo-1"]

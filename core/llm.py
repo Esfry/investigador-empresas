@@ -97,6 +97,7 @@ class GeminiLLM:
         self.min_interval = min_interval
         self.max_retries = max_retries
         self.respaldos = list(respaldos)   # modelos a usar si el pedido está saturado o ya no existe
+        self._retirados: set[str] = set()         # modelos que respondieron 404: no se vuelven a intentar
         self._vigentes: list[str] | None = None   # modelos descubiertos con la clave cuando los configurados no existen
         self.calls = 0
         self._client = None
@@ -153,6 +154,8 @@ class GeminiLLM:
         self._tl.model = None
         pedido = model or self.model
         cola = [pedido] + [m for m in self.respaldos if m and m != pedido]
+        vivos = [m for m in cola if m not in self._retirados]
+        cola = vivos or (cola + [m for m in self._descubrir() if m not in cola])
         ultimo_error = ""
         i = 0
         while i < len(cola):
@@ -172,6 +175,8 @@ class GeminiLLM:
                     # El modelo ya no existe (o no tiene cuota gratis): se pasa al siguiente sin esperar. Si se
                     # acaban los configurados, se buscan los vigentes de la clave y se usa el mejor.
                     if _no_existe(msg) or "limit: 0" in msg.lower():
+                        if _no_existe(msg):
+                            self._retirados.add(actual)
                         if not hay_respaldo:
                             nuevos = [m for m in self._descubrir() if m not in cola]
                             cola.extend(nuevos)
