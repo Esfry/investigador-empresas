@@ -24,6 +24,7 @@ from __future__ import annotations
 
 import io
 import logging
+import re
 import threading
 import time
 from datetime import datetime, timedelta, timezone
@@ -32,6 +33,8 @@ from urllib.parse import urlparse
 
 import requests
 from bs4 import BeautifulSoup
+
+from .util import norm
 
 UA = ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
       "(KHTML, like Gecko) Chrome/124.0 Safari/537.36")
@@ -162,13 +165,42 @@ def _firecrawl(api_key: str, presupuesto: Presupuesto) -> SearchFn:
     return search
 
 
+_GENERICAS = {"empresa", "empresas", "sociedad", "anonima", "compania", "grupo", "corporacion", "limitada", "holding",
+              "cerrada", "abierta", "the", "and", "del", "las", "los", "s.a.", "s.a", "sac", "saa", "ltda"}
+
+
+def relevantes(query: str, hits: list) -> list:
+    """Quita los resultados que no tienen que ver con la consulta.
+
+    Algunos buscadores (DuckDuckGo desde servidores en la nube, que ahora mezcla Yahoo, Wikipedia y otros)
+    devuelven portadas genéricas (YouTube, CNN…) cuando no encuentran nada. Un resultado sirve si nombra lo
+    que va entre comillas en la consulta (el nombre de la empresa) y, con «site:», si es de ese sitio.
+    """
+    citas = re.findall(r'"([^"]+)"', query)
+    claves = {w for c in citas for w in re.split(r"[^a-z0-9]+", norm(c))
+              if len(w) >= 4 and w not in _GENERICAS and not w.isdigit()}
+    digitos = {re.sub(r"\D", "", c) for c in citas if len(re.sub(r"\D", "", c)) >= 8}
+    sitios = [x.lower().lstrip(".") for x in re.findall(r"site:([\w.-]+)", query)]
+    out = []
+    for h in hits:
+        url = (h.get("url") or "").lower()
+        if sitios and not any(si in urlparse(url).netloc for si in sitios):
+            continue
+        if claves or digitos:
+            texto = norm(f"{h.get('title', '')} {h.get('snippet', '')} {url}")
+            if not (any(k in texto for k in claves) or any(d in re.sub(r"\D", "", texto) for d in digitos)):
+                continue
+        out.append(h)
+    return out
+
+
 def _cadena(buscadores: list) -> SearchFn:
     def search(query: str, n: int = 6) -> list:
         # Una búsqueda restringida a un sitio (site:) que no trae nada suele ser un «no hay» legítimo:
         # no se gasta la cuota de los buscadores de pago repitiéndola.
         candidatos = buscadores[:1] if "site:" in query else buscadores
         for buscar in candidatos:
-            hits = buscar(query, n)
+            hits = relevantes(query, buscar(query, n) or [])
             if hits:
                 return hits
         return []
@@ -185,13 +217,13 @@ def make_search(provider: str = "auto", tavily_key: str = "", *, exa_key: str = 
     if provider in requiere and not requiere[provider][1]:
         raise ValueError(f"SEARCH_PROVIDER={provider} requiere {requiere[provider][0]} en .env")
     if provider == "tavily":
-        return _tavily(tavily_key)
+        return _cadena([_tavily(tavily_key)])
     if provider == "exa":
-        return _exa(exa_key)
+        return _cadena([_exa(exa_key)])
     if provider == "firecrawl":
-        return _firecrawl(firecrawl_key, presupuesto)
+        return _cadena([_firecrawl(firecrawl_key, presupuesto)])
     if provider == "ddgs":
-        return _ddgs()
+        return _cadena([_ddgs()])
     cadena = [_ddgs()]
     if tavily_key:
         cadena.append(_tavily(tavily_key))
@@ -283,6 +315,9 @@ def fetch_firecrawl(url: str, api_key: str, max_chars: int = 60_000) -> str:
 
 
 MIN_TEXTO = 500     # menos que esto suele ser una página vacía (JavaScript), un bloqueo o un aviso de cookies
+# Redes sociales y portales de video: no tienen el dato y no vale la pena gastar Jina ni Firecrawl en ellos.
+SIN_LECTOR = ("youtube.com", "youtu.be", "facebook.com", "instagram.com", "tiktok.com", "twitter.com", "x.com",
+              "linkedin.com", "pinterest.", "spotify.com")
 
 
 def make_fetch(*, firecrawl_key: str = "", presupuesto: Presupuesto | None = None, jina: bool = True,
@@ -292,7 +327,8 @@ def make_fetch(*, firecrawl_key: str = "", presupuesto: Presupuesto | None = Non
 
     def fetch(url: str) -> str:
         texto = directa(url) or ""
-        if len(texto) >= MIN_TEXTO:
+        dominio = urlparse(url).netloc.lower()
+        if len(texto) >= MIN_TEXTO or any(d in dominio for d in SIN_LECTOR):
             return texto
         if jina:
             otro = lector_jina(url, api_key=jina_key) or ""

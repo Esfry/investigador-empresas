@@ -136,3 +136,39 @@ def test_formato_de_guia(tmp_path):
     assert guias.consultas("grupo", e, vars_, carpeta=str(tmp_path)) == ['"Holding Uno" filiales site:x.gob']
     assert guias.consultas("infra", e, vars_, carpeta=str(tmp_path)) == []      # no es minera
     assert "Registro X." in guias.texto_contexto(e, carpeta=str(tmp_path))
+
+
+# ---------------------------------------------------------------- resultados basura
+BASURA = [{"title": "YouTube", "url": "https://www.youtube.com/", "snippet": "Disfruta los videos"},
+          {"title": "CNN World", "url": "https://www.cnn.com/world", "snippet": "Breaking news"}]
+BUENO = {"title": "Novacero inaugura planta en Lasso", "url": "https://www.primicias.ec/x", "snippet": "La siderúrgica"}
+
+
+def test_resultados_que_no_nombran_la_empresa_se_descartan():
+    from core.search import relevantes
+    assert relevantes('"Novacero S.A." plantas Ecuador', BASURA + [BUENO]) == [BUENO]
+    assert relevantes("sin comillas", BASURA) == BASURA
+
+
+def test_site_exige_el_dominio():
+    from core.search import relevantes
+    hits = [{"title": "Novacero", "url": "https://www.supercias.gob.ec/a", "snippet": ""},
+            {"title": "Novacero", "url": "https://otro.com/a", "snippet": ""}]
+    assert [h["url"] for h in relevantes('"Novacero" site:supercias.gob.ec', hits)] == ["https://www.supercias.gob.ec/a"]
+
+
+def test_si_un_buscador_trae_basura_pasa_al_siguiente():
+    usados = []
+    buscar = _cadena([lambda q, n=6: usados.append("ddg") or BASURA, lambda q, n=6: usados.append("exa") or [BUENO]])
+    assert buscar('"Novacero S.A." plantas', 6) == [BUENO] and usados == ["ddg", "exa"]
+
+
+def test_identificacion_entre_comillas_cuenta_como_relevante():
+    from core.search import relevantes
+    hit = {"title": "Ficha RUC", "url": "https://x.ec/1790103022001", "snippet": ""}
+    assert relevantes('"1790103022001" "ADELCA"', [hit]) == [hit]
+
+
+def test_no_gasta_lectores_en_redes_sociales():
+    f, llamados, p = _lector(directa="", jina=LARGO, fire=LARGO)
+    assert f("https://www.youtube.com/watch?v=1") == "" and llamados == ["directa"] and p.usados() == 0
