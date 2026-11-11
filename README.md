@@ -143,12 +143,20 @@ duerme, por eso la base no puede quedar en un archivo y va en Neon, que no expir
    `data/` y `.venv`, así que tu clave no se sube.
 2. **Neon** (<https://neon.com>). Crea una cuenta y un proyecto, y copia la *connection string*
    (empieza por `postgresql://`).
-3. **Tavily** (<https://app.tavily.com>, recomendado). Crea una cuenta y copia la clave. DuckDuckGo suele
-   bloquear a los servidores en la nube, y Tavily entra de respaldo.
+3. **Buscadores de respaldo** (gratis, sin tarjeta). DuckDuckGo suele bloquear a los servidores en la nube,
+   así que conviene tener al menos uno; se usan en este orden y solo si el anterior no trae nada:
+   - **Tavily** (<https://app.tavily.com>): 1.000 búsquedas al mes → `TAVILY_API_KEY`.
+   - **Exa** (<https://dashboard.exa.ai>): capa gratis mensual, índice propio, bueno para empresas → `EXA_API_KEY`.
+   - **Firecrawl** (<https://www.firecrawl.dev>): 1.000 créditos al mes → `FIRECRAWL_API_KEY`. Sobre todo
+     **lee las páginas que salen vacías** (sitios hechos con JavaScript, bloqueos, PDF difíciles) cuando Jina
+     tampoco puede. Gasta 1 crédito por página y 2 por búsqueda; el tope del equipo es `FIRECRAWL_TOPE_MES`
+     (900 por defecto) y el consumo del mes se ve arriba, junto al de Apollo.
+   - **Jina Reader** no necesita clave: lee gratis las páginas vacías antes de gastar Firecrawl
+     (20 por minuto; con `JINA_API_KEY`, más). Se apaga con `JINA=0`.
 4. **Render** (<https://render.com>). Entra con tu cuenta de GitHub, elige *New → Blueprint* y selecciona
    el repositorio. Render lee `render.yaml` y te pide cinco valores: `GEMINI_API_KEY`, `DATABASE_URL`
-   (la de Neon), `CLAVE_ADMIN` (la contraseña del modo administrador; no la compartas), `TAVILY_API_KEY`
-   y `APOLLO_API_KEY` (para Contactos).
+   (la de Neon), `CLAVE_ADMIN` (la contraseña del modo administrador; no la compartas), `TAVILY_API_KEY`,
+   `EXA_API_KEY`, `FIRECRAWL_API_KEY` (las que tengas; las vacías se ignoran) y `APOLLO_API_KEY` (para Contactos).
 5. Al terminar, Render te da una dirección `https://….onrender.com`. Esa es la página.
 
 Para pasar tu historial local a la base en línea no hace falta nada: lo guardado se rehace solo cuando se
@@ -184,13 +192,30 @@ cuando Google reinicia la cuota. Google ya no publica la cuota gratuita por mode
 
 ## Limitaciones
 
-- La búsqueda integrada de Gemini no está en la capa gratuita: busca DuckDuckGo (no oficial, a veces
-  limita) o Tavily, y Gemini solo lee lo encontrado.
+- La búsqueda integrada de Gemini no está en la capa gratuita: buscan DuckDuckGo, Tavily, Exa o Firecrawl
+  (en ese orden) y Gemini solo lee lo encontrado.
 - **Las columnas de Perfilamiento son una reconstrucción.** Si tu hoja real es distinta, se corrigen en un
   solo lugar: `PERFIL_COLS` en `core/schemas.py`.
 - Con modelos gratuitos habrá más `No encontrado` y más filas por revisar que con modelos de pago.
   **Revisa siempre antes de pegar**, sobre todo identificaciones y la pertenencia al grupo.
-- No consulta registros oficiales (SUNAT, RUES, SII…).
+- No entra a los buscadores de los registros oficiales (SUNAT, RUES, SII…): llega a ellos solo si están
+  indexados. Las guías de `guias/` apuntan las búsquedas a esas fuentes con `site:`.
+
+## Contactos desde un archivo de Apollo
+
+En **Contactos → Desde archivo de Apollo** se sube el `.csv` que se descarga directo de Apollo (con todas sus
+columnas). La app se queda con las 18 columnas de la hoja Contactos en su orden, aplica los mismos criterios
+de la búsqueda (correo verificado, sin RRHH ni finanzas, máximo 15 por empresa con los cargos altos
+comerciales primero), clasifica AREA y ROLE y deja Salesforce en blanco. Antes de generar se escribe la
+razón social y el RUC de cada empresa (las ya trabajadas vienen llenas). Sale para copiar o como Excel con una
+hoja «Descartados». No gasta créditos.
+
+## Guías de investigación (las «skills» del agente)
+
+En `guias/` hay un `.md` por investigación (perfil, grupo, infra), por país y por sector. Dicen dónde
+buscar (consultas `site:` a SMV, Supersociedades, CMF, COES, XM…) y qué reglas seguir (p. ej. qué entra en
+Infraestructura). Se aplican solas según el país y la industria de la empresa. Para mejorar un país o un
+sector se edita el `.md` y se reinicia la app; no hace falta tocar código. Detalles en `guias/README.md`.
 
 ## Para desarrollar
 
@@ -213,7 +238,9 @@ core/pipeline.py    buscar → extraer → verificar → caché (aquí están lo
 core/schemas.py     columnas exactas de cada hoja
 core/fields.py      qué datos pedir en cada investigación
 core/llm.py         Gemini: pausas, reintentos, respaldo si está saturado, conteo de tokens
-core/search.py      DuckDuckGo / Tavily y lectura de páginas
+core/search.py      buscadores (DuckDuckGo, Tavily, Exa, Firecrawl) y lectura en capas (directa, Jina, Firecrawl)
+core/guias.py       carga las guías de guias/ (consultas dirigidas y reglas por país, sector e investigación)
+guias/              las guías en .md: se editan sin tocar código
 core/db.py          base de datos (SQLite o Postgres) con migración automática
 core/export.py      copiar a Excel, .xlsx y CSV
 render.yaml         publicación en Render

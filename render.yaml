@@ -16,6 +16,10 @@ services:
         sync: false
       - key: TAVILY_API_KEY          # recomendado: DuckDuckGo suele bloquear a los servidores en la nube
         sync: false
+      - key: EXA_API_KEY             # opcional: buscador de respaldo con capa gratis mensual
+        sync: false
+      - key: FIRECRAWL_API_KEY       # opcional: lee las páginas difíciles (1.000 créditos/mes gratis)
+        sync: false
       - key: APOLLO_API_KEY          # contactos: master key de Apollo
         sync: false
       - key: SECRET_KEY

@@ -127,7 +127,8 @@ def main() -> None:
     busqueda: dict = {}
     try:
         t0 = time.time()
-        hits = make_search(cfg.search_provider, cfg.tavily_api_key)('"Novacero" Ecuador acero', 5)
+        hits = make_search(cfg.search_provider, cfg.tavily_api_key, exa_key=cfg.exa_api_key,
+                           firecrawl_key=cfg.firecrawl_api_key)('"Novacero" Ecuador acero', 5)
         busqueda.update(proveedor=cfg.search_provider, resultados=len(hits), segundos=round(time.time() - t0, 1),
                         urls=[h["url"] for h in hits])
         leidas = 0
