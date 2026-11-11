@@ -43,7 +43,7 @@ def test_por_defecto_pasan_todos_en_el_orden_del_archivo():
     assert [f["correo"] for f in r["filas"]] == ["ana@adelca.com", "luis@adelca.com", "eva@adelca.com", "juan@adelca.com",
                                                  "rosa@adelca.com", "ANA@adelca.com", "pablo@novacero.com"]
     assert r["descartados"] == []
-    assert next(f for f in r["filas"] if f["correo"] == "juan@adelca.com")["estatus"] == "Correo unavailable"
+    assert next(f for f in r["filas"] if f["correo"] == "juan@adelca.com")["estatus"] == "Correo no disponible"
 
 
 def test_con_filtros_encendidos():
