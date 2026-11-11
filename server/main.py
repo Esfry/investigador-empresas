@@ -147,9 +147,9 @@ class EmpresaCsv(BaseModel):
 
 class ConvertirApollo(ArchivoApollo):
     empresas: dict[str, EmpresaCsv] = Field(default_factory=dict)
-    solo_verificados: bool = True
-    filtrar_cargos: bool = True
-    maximo: int = Field(default=ap.MAX_POR_EMPRESA, ge=0, le=1000)
+    solo_verificados: bool = False      # los contactos del archivo ya vienen elegidos: sin filtros por defecto
+    filtrar_cargos: bool = False
+    maximo: int = Field(default=0, ge=0, le=1000)
     formato: str = "json"           # json (vista previa) | tsv (copiar) | xlsx
     encabezados: bool = False
 

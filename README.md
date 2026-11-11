@@ -204,11 +204,10 @@ cuando Google reinicia la cuota. Google ya no publica la cuota gratuita por mode
 ## Contactos desde un archivo de Apollo
 
 En **Contactos → Desde archivo de Apollo** se sube el `.csv` que se descarga directo de Apollo (con todas sus
-columnas). La app se queda con las 18 columnas de la hoja Contactos en su orden, aplica los mismos criterios
-de la búsqueda (correo verificado, sin RRHH ni finanzas, máximo 15 por empresa con los cargos altos
-comerciales primero), clasifica AREA y ROLE y deja Salesforce en blanco. Antes de generar se escribe la
-razón social y el RUC de cada empresa (las ya trabajadas vienen llenas). Sale para copiar o como Excel con una
-hoja «Descartados». No gasta créditos.
+columnas) con los contactos ya elegidos. Salen todos, en el orden del archivo, con las 18 columnas de la hoja
+Contactos, AREA y ROLE clasificados y Salesforce en blanco; no se filtra nada. Antes de generar se escribe la
+razón social y el RUC de cada empresa (las ya trabajadas vienen llenas). Sale para copiar o como Excel.
+No gasta créditos.
 
 ## Guías de investigación (las «skills» del agente)
 
