@@ -35,7 +35,7 @@ ALIAS = {
 }
 OBLIGATORIAS = ("cargo", "empresa", "correo")
 # Estado del correo en Apollo → ESTATUS de la hoja (Verified = «Correo verificado»).
-ESTADOS = {"extrapolated": "Correo extrapolado", "unavailable": "Sin correo", "guessed": "Correo adivinado",
+ESTADOS = {"extrapolated": "Correo extrapolado", "unavailable": "Correo no disponible", "guessed": "Correo adivinado",
            "unverified": "Correo sin verificar", "bounced": "Correo rebotado", "invalid": "Correo inválido",
            "catch-all": "Correo catch-all", "likely to engage": "Correo probable"}
 NOMBRE_CAMPO = {"cargo": "Title", "empresa": "Company", "correo": "Email"}
