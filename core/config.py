@@ -41,8 +41,13 @@ class Settings:
     respaldos: tuple = ("gemini-3.5-flash-lite", "gemini-flash-latest")   # si el elegido está saturado
     gemini_timeout: float = 90      # segundos máximos por llamada
     modelos: tuple = MODELOS_POR_DEFECTO
-    search_provider: str = "auto"   # "auto" (DuckDuckGo y Tavily de respaldo), "ddgs" o "tavily"
+    search_provider: str = "auto"   # "auto" (DuckDuckGo → Tavily → Exa → Firecrawl), "ddgs", "tavily", "exa" o "firecrawl"
     tavily_api_key: str = ""
+    exa_api_key: str = ""           # https://dashboard.exa.ai (capa gratis mensual)
+    firecrawl_api_key: str = ""     # https://www.firecrawl.dev (1.000 créditos/mes gratis)
+    firecrawl_tope_mes: int = 900   # créditos de Firecrawl por mes para todo el equipo (0 = apagado)
+    jina: bool = True               # leer con Jina Reader (gratis) las páginas que salen vacías
+    jina_api_key: str = ""          # opcional: sube el límite de Jina de 20 a 500 páginas por minuto
     apollo_api_key: str = ""        # contactos: https://app.apollo.io › Settings › Integrations › API (master key)
     apollo_tope_dia: int = 100      # créditos de Apollo por día para todo el equipo (0 = sin tope); se cambia en Ajustes
     usuarios: tuple = ("Esteban", "Nicolas", "Jorge", "Persona 4")
@@ -76,6 +81,11 @@ class Settings:
             modelos=_lista("MODELOS") or MODELOS_POR_DEFECTO,
             search_provider=os.getenv("SEARCH_PROVIDER", "auto").strip().lower(),
             tavily_api_key=os.getenv("TAVILY_API_KEY", "").strip(),
+            exa_api_key=os.getenv("EXA_API_KEY", "").strip(),
+            firecrawl_api_key=os.getenv("FIRECRAWL_API_KEY", "").strip(),
+            firecrawl_tope_mes=_num("FIRECRAWL_TOPE_MES", 900, int),
+            jina=os.getenv("JINA", "1").strip() != "0",
+            jina_api_key=os.getenv("JINA_API_KEY", "").strip(),
             apollo_api_key=os.getenv("APOLLO_API_KEY", "").strip(),
             apollo_tope_dia=_num("APOLLO_TOPE_DIA", 100, int),
             usuarios=usuarios,

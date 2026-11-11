@@ -133,6 +133,7 @@
              x-text="proporcion(consumo?.equipo.tokens, consumo?.limites.tokens) + '% de ' + corto(consumo?.limites.tokens)"></div>
         <div x-show="consumo && !consumo.limites.tokens && admin">Pon la cuota en <a href="#" @click.prevent="ir('ajustes')">Ajustes</a> para ver cuánto queda.</div>
         <div x-show="consumo?.apollo">Apollo hoy: <b class="num" x-text="(consumo?.apollo.hoy || 0) + (consumo?.apollo.tope_dia ? ' de ' + consumo.apollo.tope_dia : '') + ' créditos'"></b></div>
+        <div x-show="consumo?.buscador?.firecrawl">Firecrawl este mes: <b class="num" x-text="(consumo?.buscador.usados_mes || 0) + ' de ' + (consumo?.buscador.tope_mes || 0) + ' créditos'"></b></div>
       </div>
       <button class="btn modo-admin" type="button" x-show="puedeAdmin && !admin" @click="abrirAdmin()">
         <svg aria-hidden="true"><use href="#i-escudo"/></svg>Modo administrador</button>

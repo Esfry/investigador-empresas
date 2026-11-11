@@ -27,6 +27,7 @@ from dataclasses import dataclass, field, replace
 from datetime import datetime, timedelta, timezone
 from urllib.parse import urlparse
 
+from . import guias
 from .fields import ALIAS_NORM
 from .llm import LLMError
 from .schemas import (BLOQUES, CAMPOS_PERFIL, EXTRA_PERFIL, GRUPO_COLS, INFRA_COLS, LLM_KEYS_EMPRESA,
@@ -39,10 +40,11 @@ ETIQUETA = {"perfil": "Perfilamiento", "grupo": "Grupo empresarial", "infra": "I
 
 # Versión del formato de caché. Se sube cuando cambia QUÉ se busca o qué columnas salen, para no
 # reutilizar resultados viejos que ya no cubren lo mismo.
-CACHE_V = 5
+CACHE_V = 6
 # Versión mínima que sirve de cada bloque. Perfilamiento subió a 5 (oct-2026): antes la búsqueda de la casa
 # matriz quedaba por fuera de las fuentes y casi siempre salía «No encontrado»; esas fichas se vuelven a buscar.
-MIN_V = {"perfil": 5, "infra": 4}
+# Infraestructura subió a 6 (nov-2026): cambió el alcance (fuera oficinas y puntos de venta; filas «Complejo»).
+MIN_V = {"perfil": 5, "infra": 6}
 
 
 def _bogota() -> timezone:
@@ -173,28 +175,16 @@ def parse_pasted_table(text: str, bloque: str | None = None) -> tuple[list[Empre
 # --------------------------------------------------------------------------
 # Consultas de búsqueda
 # --------------------------------------------------------------------------
-_HINT_PAIS = {
-    "peru": "SUNAT SUNARP", "colombia": "RUES Cámara de Comercio",
-    "ecuador": "Superintendencia de Compañías", "chile": "CMF SII",
-}
-_HINT_SECTOR = {
-    ("energ", "peru"): "OSINERGMIN concesiones generación transmisión distribución",
-    ("energ", "colombia"): "XM CREG agentes generadores",
-    ("energ", "ecuador"): "ARCONEL CENACE centrales",
-    ("energ", "chile"): "Coordinador Eléctrico Nacional CNE centrales",
-    ("miner", ""): "unidad minera concesión operaciones",
-}
+# Las pistas por país y sector (registros, reguladores, consultas «site:») están en guias/paises y
+# guias/sectores: se editan sin tocar el código. Ver core/guias.py.
+def _variables(e: Empresa) -> dict:
+    return {"nombre": e.nombre, "corto": nombre_corto(e.nombre), "matriz": e.matriz_efectiva,
+            "pais": e.pais, "id": e.id_num}
 
 
-def _hints(e: Empresa) -> list[str]:
-    pais, ind = norm(e.pais), norm(e.industria)
-    out = []
-    if pais in _HINT_PAIS:
-        out.append(_HINT_PAIS[pais])
-    for (sector, p), txt in _HINT_SECTOR.items():
-        if sector in ind and (p == "" or p == pais):
-            out.append(txt)
-    return out
+def _de_guias(bloque: str, e: Empresa) -> list[str]:
+    """Consultas dirigidas de las guías (van primero: suelen apuntar a fuentes oficiales)."""
+    return guias.consultas(bloque, e, _variables(e))
 
 
 _SUFIJO_LEGAL = re.compile(r"[\s,.-]*\b(s\.?\s?a\.?\s?(a|c|s)?\.?|s\.?\s?r\.?\s?l\.?|e\.?\s?i\.?\s?r\.?\s?l\.?|"
@@ -215,19 +205,19 @@ def queries_perfil(e: Empresa) -> list[str]:
          f'"{e.nombre}" {e.pais} empresa constitución fundada']
     if e.id_num:
         q.insert(0, f'"{e.id_num}" "{e.nombre}"')
-    q += [f'"{e.nombre}" {h}' for h in _hints(e)[:1]]
-    return q
+    return _unicas(_de_guias("perfil", e) + q)
 
 
 def queries_propiedad(e: Empresa) -> list[str]:
     """Búsquedas de quién es el dueño (casa matriz). Esto no sale en los registros de RUC/NIT: sale en noticias
     de compras, páginas corporativas («quiénes somos»), memorias anuales y reguladores."""
     n = nombre_corto(e.nombre)
-    return [f'"{n}" subsidiaria de',
-            f'"{n}" accionista mayoritario {e.pais}',
-            f'"{n}" adquirió adquisición acciones {e.pais}',
-            f'"{n}" pertenece al grupo',
-            f'"{n}" memoria anual accionistas']
+    return _unicas(_de_guias("propiedad", e) + [
+        f'"{n}" subsidiaria de',
+        f'"{n}" accionista mayoritario {e.pais}',
+        f'"{n}" adquirió adquisición acciones {e.pais}',
+        f'"{n}" pertenece al grupo',
+        f'"{n}" memoria anual accionistas'])
 
 
 # Directorios de RUC/NIT: sirven para el registro pero nunca dicen quién es el dueño.
@@ -238,18 +228,26 @@ _DIRECTORIOS = ("ruc.pe", "rucperu", "datosperu", "compuempresa", "perudalia", "
 
 def queries_grupo(e: Empresa) -> list[str]:
     m = e.matriz_efectiva
-    return [f'"{m}" filiales subsidiarias grupo empresarial',
-            f'"{m}" estructura societaria accionistas subsidiarias',
-            f'"{m}" empresas del grupo razón social',
-            f'"{m}" memoria anual estados financieros subsidiarias']
+    return _unicas(_de_guias("grupo", e) + [
+        f'"{m}" filiales subsidiarias grupo empresarial',
+        f'"{m}" estructura societaria accionistas subsidiarias',
+        f'"{m}" empresas del grupo razón social',
+        f'"{m}" memoria anual estados financieros subsidiarias'])
 
 
 def queries_infra(e: Empresa) -> list[str]:
     q = [f'"{e.nombre}" plantas centrales instalaciones {e.pais}',
-         f'"{e.nombre}" sedes oficinas almacenes centro de operaciones {e.pais}',
-         f'"{e.nombre}" infraestructura operativa dirección {e.pais}']
-    q += [f'"{e.nombre}" {h}' for h in _hints(e)[:2]]
-    return q
+         f'"{e.nombre}" centro de distribución almacenes puerto terminal {e.pais}',
+         f'"{e.nombre}" operaciones ubicación reporte de sostenibilidad {e.pais}']
+    return _unicas(_de_guias("infra", e) + q)
+
+
+def _unicas(qs: list[str]) -> list[str]:
+    out = []
+    for q in qs:
+        if q not in out:
+            out.append(q)
+    return out
 
 
 QUERIES = {"perfil": queries_perfil, "grupo": queries_grupo, "infra": queries_infra}
@@ -356,6 +354,12 @@ def _bloque_fuentes(fuentes: list[dict]) -> str:
 # --------------------------------------------------------------------------
 # Prompts
 # --------------------------------------------------------------------------
+def _guia(bloque: str, e: Empresa) -> str:
+    """Guía de la investigación + guía de país y sector (carpeta guias/)."""
+    partes = [guias.investigacion(bloque), guias.texto_contexto(e)]
+    return "\n\n".join(p for p in partes if p)
+
+
 def _ficha(e: Empresa) -> str:
     return (f"- Empresa del plan comercial: {e.nombre} (identificación: {e.id_num or 'n/d'}, país: {e.pais or 'n/d'})\n"
             f"- Casa matriz directa (N+1): {e.matriz_efectiva} (país: {e.pais_matriz or 'n/d'}, "
@@ -388,6 +392,8 @@ pertenecen a su grupo. NO incluyas plantas, centrales, sedes ni oficinas (eso va
 DATOS BASE YA CONFIRMADOS (no los busques de nuevo):
 {_ficha(e)}
 
+{_guia("grupo", e)}
+
 {_REGLAS}
 
 FORMATO:
@@ -401,16 +407,16 @@ FUENTES:
 def prompt_infra(e: Empresa, fuentes: list[dict]) -> str:
     return f"""TAREA: INFRAESTRUCTURA
 Eres un analista de Business Intelligence de una empresa de inspección industrial (ensayos no destructivos,
-inspección basada en riesgo e izaje). Identifica TODA la infraestructura operativa de la empresa indicada:
-- plantas, centrales (hidroeléctricas, térmicas, etc.), subestaciones, refinerías, unidades mineras;
-- sedes, oficinas regionales, centros de operación, almacenes, bodegas, puertos, parques industriales.
+inspección basada en riesgo e izaje). Identifica la infraestructura operativa de la empresa indicada.
 NO incluyas empresas con razón social propia (filiales): eso va en otra tarea.
 
 EMPRESA INVESTIGADA (casa matriz directa): {e.nombre} (identificación: {e.id_num or 'n/d'}, país: {e.pais or 'n/d'},
 industria: {e.industria or 'n/d'})
 
+{_guia("infra", e)}
+
 Campos de cada instalación:
-- "tipo": qué es (Planta, Central hidroeléctrica, Subestación, Oficina, Almacén, Puerto, Sede, etc.).
+- "tipo": qué es (Planta, Central hidroeléctrica, Subestación, Línea de transmisión, Almacén, Puerto, Complejo, etc.).
 - "nombre", "descripcion" (qué hace, capacidad si aparece), "industrias" (industrias o nichos que abastece),
   "anio_inicio", "direccion", "provincia" (departamento o provincia), "ciudad" (ciudad o distrito).
 - "fuente_id" y "cita": como dicen las reglas.
@@ -418,7 +424,7 @@ Campos de cada instalación:
   general según el tipo de instalación: activos aptos para izaje, RBI y NDT (p. ej. recipientes a presión,
   calderas, tuberías de proceso, tanques, puentes grúa, turbinas, transformadores, estructuras metálicas) y
   pruebas aplicables (UT, PAUT, TOFD, MT, PT, RT, VT, ET, medición de espesores). Breve, separado por comas.
-  Si el tipo de instalación no tiene activos de ese tipo (p. ej. una oficina), deja "".
+  Si el tipo de instalación no tiene activos de ese tipo, deja "".
 
 {_REGLAS}
 (Excepción a las reglas: "activos_criticos" y "pruebas_ndt" son sugerencias técnicas, no datos de las fuentes.)
@@ -454,21 +460,9 @@ REGLAS ESTRICTAS:
 - Si un campo no aparece, devuelve "valor": "No encontrado" con "fuente_id" y "cita" vacíos. Nunca inventes.
 - Si hay empresas con nombre parecido o en otro país, usa solo la del país indicado.
 - Los números de identificación tributaria solo se aceptan si aparecen junto al nombre de la empresa.
-- CASA MATRIZ: la empresa dueña de la mayoría de las acciones (más del 50 %) o que controla a la empresa.
-  * DIRECTA (N+1): la propietaria inmediata, la que tiene las acciones de esta empresa.
-  * GLOBAL: la controlante final, la que está arriba de toda la cadena (no tiene dueño corporativo encima).
-  * Ejemplo: si «Electro X S.A.» es 100 % de «X Energía S.A.», y esta es del «Grupo Y», la directa es
-    X Energía S.A. y la global es Grupo Y. Si la fuente solo dice que el Grupo Y es dueño (sin intermedia),
-    el Grupo Y es la directa y también la global.
-  * Frases que la delatan: «subsidiaria de», «filial de», «forma parte del grupo», «perteneciente a»,
-    «propiedad de», «controlada por», «accionista mayoritario», «adquirió el X % de», «compró».
-  * Para la casa matriz sirven noticias, páginas corporativas («quiénes somos»), memorias anuales y
-    reguladores: no hace falta que salga en un registro de RUC/NIT.
-  * Si una compra fue anunciada pero la fuente no dice que se cerró, no la tomes como dueña.
-  * Una empresa del Estado: su dueño es la entidad estatal que la fuente nombre como propietaria.
-  * Un accionista con menos del 50 % sin control declarado NO es casa matriz.
-- País y año de la casa matriz: los de la casa matriz, no los de esta empresa.
 - Responde SOLO con un JSON válido, sin texto adicional.
+
+{_guia("perfil", e)}
 
 FORMATO:
 {{"campos": {{{ejemplo}, ...}}}}

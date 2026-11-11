@@ -3,17 +3,30 @@
 La búsqueda integrada de Gemini no está en la capa gratuita, así que la búsqueda la hace un
 buscador aparte y Gemini solo lee y estructura lo encontrado:
 
-- "ddgs":   DuckDuckGo, gratis y sin clave. No es oficial y a veces limita, sobre todo desde
-            servidores en la nube.
-- "tavily": API con capa gratuita (requiere TAVILY_API_KEY). Más estable desde un servidor.
-- "auto":   DuckDuckGo y, si no devuelve nada y hay clave de Tavily, Tavily. (Por defecto.)
+- "ddgs":      DuckDuckGo, gratis y sin clave. No es oficial y a veces limita, sobre todo desde
+               servidores en la nube.
+- "tavily":    API con capa gratuita (TAVILY_API_KEY, 1.000 créditos/mes).
+- "exa":       API con capa gratuita mensual (EXA_API_KEY). Índice propio, bueno para empresas.
+- "firecrawl": API con capa gratuita (FIRECRAWL_API_KEY, 1.000 créditos/mes; buscar gasta 2 por
+               cada 10 resultados). Mejor guardarla para LEER páginas difíciles (ver `make_fetch`).
+- "auto":      DuckDuckGo → Tavily → Exa → Firecrawl: pasa al siguiente solo si el anterior no
+               devuelve nada (y si hay clave). (Por defecto.)
+
+Lectura de páginas (`make_fetch`), en capas y de la más barata a la más cara:
+  1. descarga directa (gratis);
+  2. si la página sale vacía o casi vacía (sitios hechos con JavaScript, bloqueos 403): Jina Reader,
+     gratis y sin clave (20 páginas por minuto; con JINA_API_KEY, más);
+  3. si sigue vacía y hay FIRECRAWL_API_KEY: Firecrawl (1 crédito por página), con un tope mensual.
 
 Un "hit" es un dict: {"title", "url", "snippet"}.
 """
 from __future__ import annotations
 
 import io
+import logging
+import threading
 import time
+from datetime import datetime, timedelta, timezone
 from typing import Callable
 from urllib.parse import urlparse
 
@@ -24,6 +37,7 @@ UA = ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
       "(KHTML, like Gecko) Chrome/124.0 Safari/537.36")
 
 SearchFn = Callable[[str, int], list]
+log = logging.getLogger(__name__)
 
 
 def _ddgs() -> SearchFn:
@@ -63,28 +77,129 @@ def _tavily(api_key: str) -> SearchFn:
     return search
 
 
-def _auto(tavily_key: str) -> SearchFn:
-    ddg = _ddgs()
-    tav = _tavily(tavily_key) if tavily_key else None
-
+def _exa(api_key: str) -> SearchFn:
     def search(query: str, n: int = 6) -> list:
-        hits = ddg(query, n)
-        if not hits and tav is not None:
-            hits = tav(query, n)
-        return hits
+        try:
+            r = requests.post(
+                "https://api.exa.ai/search",
+                headers={"x-api-key": api_key, "Content-Type": "application/json"},
+                json={"query": query, "numResults": n, "type": "auto",
+                      "contents": {"highlights": {"numSentences": 3, "highlightsPerUrl": 2}}},
+                timeout=30,
+            )
+            r.raise_for_status()
+            out = []
+            for x in r.json().get("results", []):
+                resumen = " … ".join(x.get("highlights") or []) or (x.get("text") or "")[:600]
+                if x.get("url"):
+                    out.append({"title": x.get("title") or "", "url": x["url"], "snippet": resumen})
+            return out
+        except Exception:  # noqa: BLE001
+            return []
 
     return search
 
 
-def make_search(provider: str = "auto", tavily_key: str = "") -> SearchFn:
+FIRECRAWL_API = "https://api.firecrawl.dev/v2"
+FIRECRAWL_TOPE_MES = 900          # la capa gratis trae 1.000 créditos al mes: se deja margen
+
+
+class Presupuesto:
+    """Créditos de Firecrawl gastados en el mes (hora de Bogotá), guardados en la base para todo el equipo.
+
+    `leer`/`guardar` son db.get_setting / db.set_setting; sin base, cuenta en memoria.
+    """
+
+    def __init__(self, tope: int = FIRECRAWL_TOPE_MES, leer=None, guardar=None):
+        self.tope = max(0, int(tope or 0))
+        self._mem: dict = {}
+        self._leer = leer or (lambda k, d=None: self._mem.get(k, d))
+        self._guardar = guardar or (lambda k, v: self._mem.__setitem__(k, v))
+        self._lock = threading.Lock()
+
+    @staticmethod
+    def _clave() -> str:
+        return "firecrawl:" + datetime.now(timezone(timedelta(hours=-5))).strftime("%Y-%m")
+
+    def usados(self) -> int:
+        try:
+            return int(self._leer(self._clave(), "0") or 0)
+        except (TypeError, ValueError):
+            return 0
+
+    def reservar(self, n: int) -> bool:
+        """Aparta `n` créditos si caben en el tope del mes (0 = Firecrawl apagado)."""
+        with self._lock:
+            usados = self.usados()
+            if not self.tope or usados + n > self.tope:
+                return False
+            self._guardar(self._clave(), str(usados + n))
+            return True
+
+    def estado(self) -> dict:
+        return {"usados_mes": self.usados(), "tope_mes": self.tope}
+
+
+def _firecrawl(api_key: str, presupuesto: Presupuesto) -> SearchFn:
+    def search(query: str, n: int = 6) -> list:
+        costo = 2 * max(1, -(-n // 10))           # 2 créditos por cada 10 resultados
+        if not presupuesto.reservar(costo):
+            return []
+        try:
+            r = requests.post(f"{FIRECRAWL_API}/search",
+                              headers={"Authorization": f"Bearer {api_key}"},
+                              json={"query": query, "limit": n, "ignoreInvalidURLs": True, "timeout": 30000},
+                              timeout=40)
+            r.raise_for_status()
+            data = r.json().get("data") or {}
+            web = data.get("web", []) if isinstance(data, dict) else data
+            return [{"title": x.get("title", ""), "url": x.get("url", ""),
+                     "snippet": x.get("description") or x.get("snippet") or ""}
+                    for x in web if x.get("url")]
+        except Exception:  # noqa: BLE001
+            return []
+
+    return search
+
+
+def _cadena(buscadores: list) -> SearchFn:
+    def search(query: str, n: int = 6) -> list:
+        # Una búsqueda restringida a un sitio (site:) que no trae nada suele ser un «no hay» legítimo:
+        # no se gasta la cuota de los buscadores de pago repitiéndola.
+        candidatos = buscadores[:1] if "site:" in query else buscadores
+        for buscar in candidatos:
+            hits = buscar(query, n)
+            if hits:
+                return hits
+        return []
+
+    return search
+
+
+def make_search(provider: str = "auto", tavily_key: str = "", *, exa_key: str = "", firecrawl_key: str = "",
+                presupuesto: Presupuesto | None = None) -> SearchFn:
     provider = (provider or "auto").lower()
+    presupuesto = presupuesto or Presupuesto()
+    requiere = {"tavily": ("TAVILY_API_KEY", tavily_key), "exa": ("EXA_API_KEY", exa_key),
+                "firecrawl": ("FIRECRAWL_API_KEY", firecrawl_key)}
+    if provider in requiere and not requiere[provider][1]:
+        raise ValueError(f"SEARCH_PROVIDER={provider} requiere {requiere[provider][0]} en .env")
     if provider == "tavily":
-        if not tavily_key:
-            raise ValueError("SEARCH_PROVIDER=tavily requiere TAVILY_API_KEY en .env")
         return _tavily(tavily_key)
+    if provider == "exa":
+        return _exa(exa_key)
+    if provider == "firecrawl":
+        return _firecrawl(firecrawl_key, presupuesto)
     if provider == "ddgs":
         return _ddgs()
-    return _auto(tavily_key)
+    cadena = [_ddgs()]
+    if tavily_key:
+        cadena.append(_tavily(tavily_key))
+    if exa_key:
+        cadena.append(_exa(exa_key))
+    if firecrawl_key:
+        cadena.append(_firecrawl(firecrawl_key, presupuesto))
+    return _cadena(cadena)
 
 
 PDF_MAX_BYTES = 8_000_000
@@ -135,3 +250,61 @@ def fetch_page(url: str, max_chars: int = 60_000, timeout: int = 15) -> str:
     for tag in soup(["script", "style", "noscript", "nav", "footer", "header", "form", "svg"]):
         tag.decompose()
     return " ".join(soup.get_text(" ").split())[:max_chars]
+
+
+def fetch_jina(url: str, max_chars: int = 60_000, api_key: str = "", timeout: int = 30) -> str:
+    """Jina Reader: abre la página en un navegador (sirve para sitios hechos con JavaScript) y devuelve el texto.
+    Gratis y sin clave, 20 páginas por minuto por IP; con clave el límite sube."""
+    headers = {"X-Return-Format": "text", "X-Timeout": "20"}
+    if api_key:
+        headers["Authorization"] = f"Bearer {api_key}"
+    try:
+        r = requests.get(f"https://r.jina.ai/{url}", headers=headers, timeout=timeout)
+        if r.status_code != 200:
+            return ""
+        return " ".join(r.text.split())[:max_chars]
+    except Exception:  # noqa: BLE001
+        return ""
+
+
+def fetch_firecrawl(url: str, api_key: str, max_chars: int = 60_000) -> str:
+    """Firecrawl /scrape: navegador real, proxies y lector de PDF. 1 crédito por página."""
+    try:
+        r = requests.post(f"{FIRECRAWL_API}/scrape",
+                          headers={"Authorization": f"Bearer {api_key}"},
+                          json={"url": url, "formats": ["markdown"], "onlyMainContent": True, "timeout": 40000,
+                                "maxAge": 7 * 24 * 3600 * 1000},
+                          timeout=50)
+        r.raise_for_status()
+        texto = (r.json().get("data") or {}).get("markdown") or ""
+        return " ".join(texto.split())[:max_chars]
+    except Exception:  # noqa: BLE001
+        return ""
+
+
+MIN_TEXTO = 500     # menos que esto suele ser una página vacía (JavaScript), un bloqueo o un aviso de cookies
+
+
+def make_fetch(*, firecrawl_key: str = "", presupuesto: Presupuesto | None = None, jina: bool = True,
+               jina_key: str = "", directa=fetch_page, lector_jina=fetch_jina, lector_firecrawl=fetch_firecrawl):
+    """Lector en capas: directa → Jina (gratis) → Firecrawl (créditos). Devuelve el texto más largo obtenido."""
+    presupuesto = presupuesto or Presupuesto(0)
+
+    def fetch(url: str) -> str:
+        texto = directa(url) or ""
+        if len(texto) >= MIN_TEXTO:
+            return texto
+        if jina:
+            otro = lector_jina(url, api_key=jina_key) or ""
+            if len(otro) > len(texto):
+                texto = otro
+            if len(texto) >= MIN_TEXTO:
+                return texto
+        if firecrawl_key and presupuesto.reservar(1):
+            otro = lector_firecrawl(url, firecrawl_key) or ""
+            if len(otro) > len(texto):
+                log.info("Firecrawl leyó %s (%d caracteres)", url, len(otro))
+                texto = otro
+        return texto
+
+    return fetch

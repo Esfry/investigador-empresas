@@ -32,7 +32,7 @@ from core.fields import (CAMPOS, CAMPOS_BLOQUE, OBLIGATORIOS, ayuda, campos_para
 from core.llm import GeminiLLM, LLMError, list_models
 from core.pipeline import Empresa, fecha_de, parse_pasted_table
 from core.schemas import BLOQUES, HOJAS, LLM_KEYS_EMPRESA, LLM_KEYS_INFRA, LLM_KEYS_PERFIL, SUGERIDAS, Col
-from core.search import fetch_page, make_search
+from core.search import Presupuesto, make_fetch, make_search
 
 from .auth import Accesos, ErrorAcceso, secreto_persistente
 from .jobs import ACTIVOS, Cola
@@ -44,7 +44,7 @@ DESTACADAS = {"perfil": LLM_KEYS_PERFIL + ["perfilamiento", "observaciones"],
 
 log = logging.getLogger("investigador")
 WEB = ROOT / "web"
-VERSION = "2.6"
+VERSION = "2.7"
 
 
 def huella_web() -> str:
@@ -187,8 +187,13 @@ def create_app(settings: Settings | None = None, *, db: DB | None = None, llm=No
     accesos = Accesos(db, cfg.usuarios, cfg.admin, cfg.clave_admin)
     llm = llm or GeminiLLM(cfg.gemini_api_key, cfg.model, cfg.min_interval, respaldos=cfg.respaldos,
                            timeout_s=cfg.gemini_timeout)
-    search = search or make_search(cfg.search_provider, cfg.tavily_api_key)
-    fetch = fetch or (lambda u: fetch_page(u))      # la página completa; luego se toma lo relevante
+    # Créditos de Firecrawl del mes, compartidos por el equipo (se guardan en la base).
+    presupuesto = Presupuesto(cfg.firecrawl_tope_mes if cfg.firecrawl_api_key else 0, db.get_setting, db.set_setting)
+    search = search or make_search(cfg.search_provider, cfg.tavily_api_key, exa_key=cfg.exa_api_key,
+                                   firecrawl_key=cfg.firecrawl_api_key, presupuesto=presupuesto)
+    # La página completa (luego se toma lo relevante); si sale vacía, Jina y después Firecrawl.
+    fetch = fetch or make_fetch(firecrawl_key=cfg.firecrawl_api_key, presupuesto=presupuesto, jina=cfg.jina,
+                                jina_key=cfg.jina_api_key)
     cola = Cola(db=db, settings=cfg, llm=llm, search=search, fetch=fetch, iniciar=iniciar_cola)
     apollo = apollo or ap.Apollo(cfg.apollo_api_key)
     if not accesos.admin_configurado():
@@ -813,7 +818,15 @@ def create_app(settings: Settings | None = None, *, db: DB | None = None, llm=No
                                 for u in cfg.usuarios],
                 "reinicio": reinicio.isoformat(timespec="seconds"),
                 "segundos_para_reinicio": int((reinicio - datetime.now(timezone.utc)).total_seconds()),
-                "cache": db.cache_count(), "apollo": uso_apollo()}
+                "cache": db.cache_count(), "apollo": uso_apollo(), "buscador": buscador()}
+
+    def buscador() -> dict:
+        activos = ["DuckDuckGo"] if cfg.search_provider in ("auto", "ddgs") else []
+        activos += [n for n, k in (("Tavily", cfg.tavily_api_key), ("Exa", cfg.exa_api_key),
+                                   ("Firecrawl", cfg.firecrawl_api_key))
+                    if k and cfg.search_provider in ("auto", n.lower())]
+        return {"busqueda": activos, "jina": cfg.jina, "firecrawl": bool(cfg.firecrawl_api_key),
+                **presupuesto.estado()}
 
     @app.put("/api/limites")
     def guardar_limites(datos: Limites, usuario: str = Depends(requiere_admin)):

@@ -660,7 +660,8 @@ def test_la_busqueda_del_dueno_tiene_cupo_propio_en_el_perfil(settings):
     s = settings
     research_empresa(Empresa("Electro Dunas S.A.A", pais="Perú"), bloque="perfil", llm=FakeLLM(), search=buscador,
                      fetch=lector, db=DB(s.db_path), usuario="t", settings=s)
-    assert any('"Electro Dunas" subsidiaria de' == q for q in consultas)
+    # La consulta del dueño puede venir de la guía de Perú (SMV) o de las genéricas: lo que importa es el cupo.
+    assert any(q.startswith('"Electro Dunas"') and ("subsidiaria" in q or "accionistas" in q) for q in consultas)
     dueno = [u for u in leidas if "noticias" in u]
     assert len(dueno) >= 5 and not any("datosperu" in u for u in leidas)
     assert len(leidas) <= s.max_sources + 1

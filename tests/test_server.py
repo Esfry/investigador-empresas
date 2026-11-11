@@ -461,3 +461,11 @@ def test_la_pagina_lleva_la_huella_de_sus_archivos(entorno):
     build = c.get("/api/estado").json()["build"]
     html = c.get("/").text
     assert len(build) == 12 and f"/static/app.js?v={build}" in html and f"/static/app.css?v={build}" in html
+
+
+def test_consumo_muestra_buscadores_y_creditos_de_firecrawl(entorno):
+    c, app, *_ = entorno
+    entrar(c, "Nicolas")
+    b = c.get("/api/consumo").json()["buscador"]
+    assert b["firecrawl"] is False and b["tope_mes"] == 0 and b["usados_mes"] == 0
+    assert "DuckDuckGo" in b["busqueda"]
