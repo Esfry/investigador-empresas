@@ -32,6 +32,7 @@ class FakeApollo:
 
     def __init__(self):
         self.revelados, self.org_busquedas, self.fallar_revelar = [], 0, False
+        self.guardados, self.fallar_cruce, self.palabras_guardados = [], False, None
 
     DIRECTORIO = [
         {"id": "oa", "nombre": "Adelca", "dominio": "adelca.com", "linkedin": "http://www.linkedin.com/company/adelcaecuador"},
@@ -54,6 +55,12 @@ class FakeApollo:
         self.ultima_busqueda = {"dominio": dominio, "org_id": org_id, "pais": pais}
         return [{"id": f"p{i}", "first_name": f"Nombre{i}", "cargo": c, "empresa_apollo": "Acme"}
                 for i, c in enumerate(CARGOS)], len(CARGOS)
+
+    def contactos_guardados(self, palabras, max_paginas=5):
+        self.palabras_guardados = palabras
+        if self.fallar_cruce:
+            raise ap.ApolloError("Apollo está limitando las consultas por minuto.", 429)
+        return self.guardados
 
     def revelar(self, ids):
         if self.fallar_revelar:
@@ -430,3 +437,81 @@ def test_cliente_filtra_personas_por_pais():
     ap.Apollo("k", sesion=ses).buscar_personas(dominio="a.com", pais="Perú")
     ap.Apollo("k", sesion=ses).buscar_personas(dominio="a.com")
     assert ses.cuerpos[0]["person_locations"] == ["Peru"] and "person_locations" not in ses.cuerpos[1]
+
+
+# ------------------------------------------------------------------ contactos ya revelados en la cuenta
+def _contacto_guardado(n, **extra):
+    return {"id": f"c{n}", "person_id": f"p{n}", "first_name": f"Nombre{n}", "last_name": f"Apellido{n}",
+            "name": f"Nombre{n} Apellido{n}", "title": CARGOS[n], "email": f"n{n}@acme.com",
+            "email_status": "verified", "linkedin_url": f"https://linkedin.com/in/n{n}", "city": "Quito",
+            "state": "Pichincha", "country": "Ecuador", **extra}
+
+
+def test_cruzar_guardados_por_id_y_sin_falsos_positivos():
+    cand = [{"id": "p0", "first_name": "Nombre0", "cargo": CARGOS[0], "org_id": "o1"},
+            {"id": "p1", "first_name": "Nombre1", "cargo": CARGOS[1], "org_id": "o1"},
+            {"id": "p2", "first_name": "Nombre2", "cargo": CARGOS[2], "org_id": "o1"}]
+    guardados = [_contacto_guardado(0),
+                 _contacto_guardado(1, email="email_not_unlocked@acme.com"),       # sigue sin revelar
+                 _contacto_guardado(5)]                                           # otra persona: no es candidata
+    out = ap.cruzar_guardados(cand, guardados)
+    assert set(out) == {"p0"} and out["p0"]["correo"] == "n0@acme.com" and out["p0"]["nombre"] == "Nombre0 Apellido0"
+    assert out["p0"]["estado_correo"] == "verified"
+
+
+def test_cruzar_guardados_sin_id_solo_si_es_unico_y_de_la_misma_empresa():
+    cand = [{"id": "p0", "first_name": "Nombre0", "cargo": CARGOS[0], "org_id": "o1"}]
+    sin_id = _contacto_guardado(0, person_id=None, organization_id="o1")
+    assert set(ap.cruzar_guardados(cand, [sin_id])) == {"p0"}
+    assert ap.cruzar_guardados(cand, [sin_id, dict(sin_id, id="c99", email="otro@acme.com")]) == {}   # dos iguales
+    assert ap.cruzar_guardados(cand, [dict(sin_id, organization_id="o2")]) == {}                       # otra empresa
+    assert ap.cruzar_guardados(cand, [dict(sin_id, organization_id=None)]) == {}
+
+
+def test_cliente_contactos_guardados_pagina_y_no_repite():
+    class Resp:
+        status_code, text = 200, ""
+        def __init__(self, data):
+            self._d = data
+        def json(self):
+            return self._d
+
+    class Ses:
+        def __init__(self, resps):
+            self.resps, self.cuerpos = list(resps), []
+        def post(self, url, json, timeout, headers):
+            self.cuerpos.append((url, json))
+            return Resp(self.resps.pop(0))
+
+    pag1 = {"contacts": [{"id": f"c{i}", "person_id": f"p{i}", "email": f"{i}@a.com"} for i in range(ap.POR_PAGINA)],
+            "pagination": {"total_pages": 2}}
+    pag2 = {"contacts": [{"id": "c0", "person_id": "p0"}, {"id": "cx", "person_id": "px"}],   # c0 ya venía
+            "pagination": {"total_pages": 2}}
+    ses = Ses([pag1, pag2])
+    out = ap.Apollo("k", sesion=ses).contactos_guardados(["acme.com", ""])
+    assert len(out) == ap.POR_PAGINA + 1 and len(ses.cuerpos) == 2          # el nombre vacío no consulta
+    assert all(u.endswith("/contacts/search") for u, _ in ses.cuerpos)
+    assert ses.cuerpos[0][1]["q_keywords"] == "acme.com" and ses.cuerpos[1][1]["page"] == 2
+
+
+def test_buscar_marca_ya_revelados_y_confirmar_no_los_cobra(entorno):
+    c, db, fa = entorno
+    fa.guardados = [_contacto_guardado(0), _contacto_guardado(1)]
+    r = buscar(c)
+    assert r["ya_revelados_apollo"] == 2 and r["aviso_cruce"] == ""
+    assert fa.palabras_guardados[0] == "acme.com"
+    ya = {x["id"] for x in r["candidatos"] if x["revelado"]}
+    assert ya == {"p0", "p1"}
+    r = c.post(f"/api/contactos/{r['id']}/confirmar", json={"ids": ["p0", "p1", "p4"]}, headers=H).json()
+    assert fa.revelados == ["p4"] and r["gastados"] == 1                      # solo p4 gasta crédito
+    correos = {x["id"]: x["correo"] for x in r["contactos"]}
+    assert correos["p0"] == "n0@acme.com" and correos["p1"] == "n1@acme.com"
+    assert c.get("/api/contactos").json()["uso"]["hoy"] == 1
+
+
+def test_si_falla_el_cruce_la_busqueda_sigue_y_avisa(entorno):
+    c, db, fa = entorno
+    fa.fallar_cruce = True
+    r = buscar(c)
+    assert r["ya_revelados_apollo"] == 0 and "limitando" in r["aviso_cruce"] and r["n_candidatos"] == len(CARGOS)
+    assert not any(x["revelado"] for x in r["candidatos"])

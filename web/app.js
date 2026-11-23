@@ -682,6 +682,8 @@ document.addEventListener("alpine:init", () => {
         e._opciones = null;
         this.ct.pendientes = this.ct.pendientes.filter(x => this.ctClave(x) !== this.ctClave(e));
         if (r.copiada_de) this.avisar(`«${r.razon_social}» ya se trabajó en el grupo «${r.copiada_de}»: la traje de ahí con su selección, sin consultar Apollo. Lo ya pagado no se cobra otra vez.`);
+        if (r.ya_revelados_apollo) this.avisar(`«${r.razon_social}»: ${r.ya_revelados_apollo} contacto(s) ya estaban revelados en tu cuenta de Apollo. Salen como «Ya pagado» y no gastan créditos.`);
+        if (r.aviso_cruce) this.avisar(`${r.razon_social}: ${r.aviso_cruce}`, true);
         if (r.existente && !forzar) this.avisar(`«${r.razon_social}» ya estaba buscada (${r.estado === "confirmada" ? "confirmada" : "en revisión"}): no volví a consultar Apollo.`);
         if (abrir) this.verContactosDe(r);
         return r;
