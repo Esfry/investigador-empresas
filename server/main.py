@@ -637,6 +637,18 @@ def create_app(settings: Settings | None = None, *, db: DB | None = None, llm=No
         for p in personas:
             p["empresa_apollo"] = p.get("empresa_apollo") or org_info["nombre"]
         db.apollo_registrar(usuario=usuario, empresa=empresa["razon_social"], tipo="busqueda", cantidad=1)
+        # Cruce con los contactos que la cuenta de Apollo ya tiene revelados (también los de antes de la API):
+        # se guardan como «ya pagados» y al confirmar no se cobran. Buscar contactos guardados no gasta créditos.
+        ya_revelados, aviso_cruce = 0, ""
+        try:
+            guardados = apollo.contactos_guardados([org_info.get("dominio") or dominio, org_info.get("nombre")])
+            for pid, m in ap.cruzar_guardados(personas, guardados).items():
+                if revelado(pid) is None:
+                    db.cache_put("apollo_persona", pid, m, etiqueta=empresa["razon_social"])
+                ya_revelados += 1
+        except ap.ApolloError as exc:
+            aviso_cruce = ("No pude revisar los contactos que ya tenías revelados en Apollo (" + exc.mensaje
+                           + "). Si los hay, confirmar los cobraría otra vez: repite la búsqueda antes de confirmar.")
         campos = {"org": org_txt, "org_info": org_info, "seleccion": None, "seleccion_por": None, "seleccion_ts": None,
                   "total": total, "candidatos": ap.preparar_candidatos(personas),
                   "empresa": empresa, "ruc": empresa["ruc"], "razon_social": empresa["razon_social"]}
@@ -646,7 +658,8 @@ def create_app(settings: Settings | None = None, *, db: DB | None = None, llm=No
         else:
             id_ = uuid.uuid4().hex[:12]
             db.crear_contactos(id_, usuario=usuario, **campos)
-        return resumen_contactos(db.contactos_de(id_), True)
+        return {**resumen_contactos(db.contactos_de(id_), True), "ya_revelados_apollo": ya_revelados,
+                "aviso_cruce": aviso_cruce}
 
     @app.get("/api/contactos/{id_}")
     def contactos_ver(id_: str, usuario: str = Depends(usuario_actual)):
