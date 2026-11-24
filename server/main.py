@@ -206,7 +206,7 @@ def create_app(settings: Settings | None = None, *, db: DB | None = None, llm=No
     secreto = cfg.secret_key or secreto_persistente(db, "secreto:sesiones", lambda: secrets.token_urlsafe(48))
     accesos = Accesos(db, cfg.usuarios, cfg.admin, cfg.clave_admin)
     llm = llm or GeminiLLM(cfg.gemini_api_key, cfg.model, cfg.min_interval, respaldos=cfg.respaldos,
-                           timeout_s=cfg.gemini_timeout)
+                           timeout_s=cfg.gemini_timeout, max_total_s=cfg.gemini_total_s)
     # Créditos de Firecrawl del mes, compartidos por el equipo (se guardan en la base).
     presupuesto = Presupuesto(cfg.firecrawl_tope_mes if cfg.firecrawl_api_key else 0, db.get_setting, db.set_setting)
     search = search or make_search(cfg.search_provider, cfg.tavily_api_key, exa_key=cfg.exa_api_key,

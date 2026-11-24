@@ -25,7 +25,8 @@ claves: peru, perú
 Texto que lee el modelo.
 ```
 
-- Bloques de consulta: `perfil` (registro), `propiedad` (quién es el dueño), `grupo` (filiales), `infra`.
+- Bloques de consulta: `perfil` (registro), `propiedad` (quién es el dueño), `matriz` (segunda pasada sobre la casa matriz
+  directa: registros oficiales), `grupo` (filiales), `infra`.
 - `@palabra` limita la consulta a empresas cuyo país o industria contienen esa palabra (p. ej. `@energ`, `@peru`).
 - Variables: `{nombre}`, `{corto}` (sin S.A., S.A.C.…), `{matriz}` (casa matriz directa), `{pais}`, `{id}`. Si una variable está vacía, la consulta se salta.
 - Se usan como máximo **2 consultas de guías por investigación** (van primero), para no gastar de más la cuota del buscador.

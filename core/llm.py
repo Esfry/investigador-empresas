@@ -90,9 +90,10 @@ def elegir_modelos(nombres: list[str], maximo: int = 3) -> list[str]:
 
 class GeminiLLM:
     def __init__(self, api_key: str, model: str, min_interval: float = 4.5, max_retries: int = 5,
-                 respaldos: list[str] | tuple = (), timeout_s: float = 90):
+                 respaldos: list[str] | tuple = (), timeout_s: float = 60, max_total_s: float = 120):
         self.api_key = api_key
         self.timeout_s = timeout_s         # una llamada que tarde más se corta (y pasa al respaldo)
+        self.max_total_s = max_total_s     # tope para TODA la llamada (reintentos y respaldos incluidos); 0 = sin tope
         self.model = model
         self.min_interval = min_interval
         self.max_retries = max_retries
@@ -157,12 +158,21 @@ class GeminiLLM:
         vivos = [m for m in cola if m not in self._retirados]
         cola = vivos or (cola + [m for m in self._descubrir() if m not in cola])
         ultimo_error = ""
+        t_inicio = time.time()
+
+        def sin_tiempo() -> bool:
+            return bool(self.max_total_s) and time.time() - t_inicio >= self.max_total_s
+
         i = 0
         while i < len(cola):
             actual = cola[i]
             i += 1
             hay_respaldo = i < len(cola)
             for intento in range(self.max_retries):
+                if sin_tiempo():
+                    # Sin este tope, los reintentos con espera creciente y los modelos de respaldo podían sumar
+                    # varios minutos (una empresa llegó a tardar más de 6) por una sola llamada atascada.
+                    raise LLMError(_friendly(ultimo_error or "503 UNAVAILABLE"))
                 self._pace()
                 try:
                     resp = client.models.generate_content(model=actual, contents=prompt, config=config)
@@ -191,7 +201,10 @@ class GeminiLLM:
                         if _saturado(msg) and hay_respaldo:
                             break
                         raise LLMError(_friendly(msg)) from exc
-                    time.sleep(min(60, (3 if _saturado(msg) else 8) * 2 ** intento))
+                    espera = min(60, (3 if _saturado(msg) else 8) * 2 ** intento)
+                    if self.max_total_s:        # no dormir más de lo que queda del tope
+                        espera = max(0.0, min(espera, self.max_total_s - (time.time() - t_inicio)))
+                    time.sleep(espera)
         raise LLMError(_friendly(ultimo_error) if ultimo_error else "No se pudo completar la llamada a Gemini.")
 
     def _descubrir(self) -> list[str]:

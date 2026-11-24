@@ -39,7 +39,8 @@ class Settings:
     model: str = "gemini-flash-lite-latest"
     model_verify: str = ""          # vacío = usa el mismo modelo
     respaldos: tuple = ("gemini-3.5-flash-lite", "gemini-flash-latest")   # si el elegido está saturado
-    gemini_timeout: float = 90      # segundos máximos por llamada
+    gemini_timeout: float = 60      # segundos máximos por llamada
+    gemini_total_s: float = 120     # tope para toda la llamada con reintentos y respaldos (0 = sin tope)
     modelos: tuple = MODELOS_POR_DEFECTO
     search_provider: str = "auto"   # "auto" (DuckDuckGo → Tavily → Exa → Firecrawl), "ddgs", "tavily", "exa" o "firecrawl"
     tavily_api_key: str = ""
@@ -60,6 +61,10 @@ class Settings:
     min_interval: float = 4.5       # segundos entre llamadas a Gemini (límite por minuto)
     max_sources: int = 8            # páginas que lee el modelo por bloque
     page_chars: int = 6000          # caracteres por página
+    lectura_max_s: float = 30       # tope para leer las páginas de un bloque: las que no alcanzan se quedan con el resumen
+    matriz_refuerzo: bool = True    # 2.ª pasada enfocada en la casa matriz directa cuando la 1.ª no la deja confirmada
+    matriz_propia: bool = True      # si no hay controlante distinta, la casa matriz es la propia empresa (queda «por revisar»)
+    firecrawl_por_bloque: int = 6   # créditos de Firecrawl que puede gastar una investigación (una empresa, un bloque)
     results_per_query: int = 6
     cache_days: int = 180
     max_empresas: int = 30          # máximo por consulta
@@ -96,9 +101,14 @@ class Settings:
             secret_key=os.getenv("SECRET_KEY", "").strip(),
             cookie_segura=os.getenv("COOKIE_SEGURA", "1" if en_hosting else "0") == "1",
             min_interval=_num("GEMINI_MIN_INTERVAL", 4.5, float),
-            gemini_timeout=_num("GEMINI_TIMEOUT", 90, float),
+            gemini_timeout=_num("GEMINI_TIMEOUT", 60, float),
+            gemini_total_s=_num("GEMINI_TOTAL_S", 120, float),
             max_sources=_num("MAX_SOURCES", 8, int),
             page_chars=_num("PAGE_CHARS", 6000, int),
+            lectura_max_s=_num("LECTURA_MAX_S", 30, float),
+            matriz_refuerzo=os.getenv("MATRIZ_REFUERZO", "1").strip() != "0",
+            matriz_propia=os.getenv("MATRIZ_PROPIA", "1").strip() != "0",
+            firecrawl_por_bloque=_num("FIRECRAWL_POR_BLOQUE", 6, int),
             results_per_query=_num("RESULTS_PER_QUERY", 6, int),
             cache_days=_num("CACHE_DAYS", 180, int),
             max_empresas=_num("MAX_EMPRESAS", 30, int),
