@@ -875,7 +875,7 @@ def aplicar_matriz_propia(e: Empresa, row: dict) -> bool:
             row[campo] = valor
     row["_campos_detalle"]["matriz"] = {
         "valor": razon, "fuente_id": "", "cita": "", "url": "", "veredicto": "dudoso",
-        "motivo": "no se halló una controlante distinta; se asume la propia empresa"}
+        "motivo": "no se halló una controlante; se asume la propia empresa. Verificar la nómina de accionistas en EMIS o en la Superintendencia de Compañías"}
     return True
 
 
@@ -1201,7 +1201,7 @@ def research_empresa(e: Empresa, *, bloque: str, llm, search, fetch, db, usuario
                             res.descartadas += extra
                             res.avisos += av2
                             completa = completa and ok2
-                        if getattr(settings, "matriz_propia", False) and aplicar_matriz_propia(e, fila):
+                        if getattr(settings, "matriz_propia", True) and aplicar_matriz_propia(e, fila):
                             res.notas.append("Casa matriz: no se halló una controlante distinta; se anotó la propia "
                                              "empresa (por revisar).")
                         _finalizar_perfil(fila)

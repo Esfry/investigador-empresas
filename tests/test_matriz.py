@@ -325,12 +325,15 @@ def test_las_consultas_de_matriz_incluyen_los_registros_oficiales_del_pais():
     assert any("site:smv.gob.pe" in x for x in q_peru)
 
 
-def test_la_matriz_propia_viene_apagada_por_defecto(ajustes):
-    assert ajustes.matriz_propia is False
+def test_la_matriz_propia_viene_encendida_y_pide_revisar_en_emis_o_supercias(ajustes):
+    assert ajustes.matriz_propia is True
     llm = LLMDosPasadas()
     llm.segunda_encuentra = False
     fila = perfil(ajustes, llm).filas[0]
-    assert fila["matriz"] != "Novacero S.A."
+    assert fila["matriz"] == "Novacero S.A."
+    assert "EMIS" in fila["observaciones"] and "Superintendencia" in fila["observaciones"]
+    assert fila["perfilamiento"] == "Incompleto"
+
 
 
 # ---- tiempos: cortacircuito de DuckDuckGo y segunda pasada solo si hay de qué agarrarse
