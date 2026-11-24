@@ -515,3 +515,69 @@ def test_si_falla_el_cruce_la_busqueda_sigue_y_avisa(entorno):
     r = buscar(c)
     assert r["ya_revelados_apollo"] == 0 and "limitando" in r["aviso_cruce"] and r["n_candidatos"] == len(CARGOS)
     assert not any(x["revelado"] for x in r["candidatos"])
+
+
+# ------------------------------------------------------------------ prioridad de los ya revelados
+def test_preparar_candidatos_prioriza_ya_revelados_que_cumplen_el_cargo():
+    personas = [{"id": f"p{i}", "first_name": f"N{i}", "cargo": c} for i, c in enumerate(CARGOS)]
+    # p12 («Jefe de Planta 2»): cumple el cargo. p6 («Guardia de seguridad») y p2 (RRHH): no lo cumplen.
+    cand = ap.preparar_candidatos(personas, ya_revelados={"p12", "p6", "p2"})
+    ids = [c["id"] for c in cand]
+    assert ids[0] == "p12" and cand[0]["ya_revelado"] and cand[0]["sugerido"]       # antes que «Gerente General»
+    assert ids[1] == "p0"                                                           # luego, el orden de siempre
+    for malo in ("p6", "p2"):
+        c = next(x for x in cand if x["id"] == malo)
+        assert c["ya_revelado"] and not c["recomendado"] and not c["sugerido"]
+    assert sum(c["sugerido"] for c in cand) == 15
+    # sin revelados, el orden no cambia
+    assert [c["id"] for c in ap.preparar_candidatos(personas)] == [c["id"] for c in ap.preparar_candidatos(personas, ())]
+    assert ap.preparar_candidatos(personas)[0]["id"] == "p0"
+
+
+def test_candidatos_guardados_filtra_empresa_pais_y_correo():
+    base = {"person_id": "x1", "first_name": "Ana", "last_name": "Ríos", "title": "Gerente Comercial",
+            "email": "ana@acme.com", "email_status": "verified", "organization_id": "o1", "country": "Ecuador"}
+    def uno(**extra):
+        return ap.candidatos_guardados([{**base, **extra}], org_id="o1", dominio="acme.com", pais="Ecuador")
+    assert [c["id"] for c, _ in uno()] == ["x1"]
+    cand, persona = uno()[0]
+    assert cand["cargo"] == "Gerente Comercial" and cand["org_id"] == "o1" and persona["correo"] == "ana@acme.com"
+    assert uno(organization_id="otra", email="ana@otra.com") == []                   # otra empresa
+    assert [c["id"] for c, _ in uno(organization_id=None)] == ["x1"]                 # por el dominio del correo
+    assert [c["id"] for c, _ in uno(organization_id="otra", email="ana@mail.acme.com")] == ["x1"]
+    assert uno(country="Perú") == []                                                 # otro país
+    assert [c["id"] for c, _ in uno(country="")] == ["x1"]                           # sin país: pasa
+    assert uno(email="email_not_unlocked@acme.com") == []                            # no revelado
+    assert uno(email_status="unavailable") == []                                     # correo no verificado
+    assert uno(person_id=None) == []
+    assert ap.candidatos_guardados([base], org_id="o1", excluir={"x1"}) == []        # ya viene en la búsqueda
+
+
+def test_ya_revelado_que_la_busqueda_no_trajo_aparece_primero_y_preseleccionado(entorno):
+    c, db, fa = entorno
+    fa.guardados = [
+        _contacto_guardado(12),                                              # también está en la búsqueda
+        {"id": "cx", "person_id": "px", "first_name": "Lucía", "last_name": "Mora", "name": "Lucía Mora",
+         "title": "Gerente de Operaciones", "email": "lucia@acme.com", "email_status": "verified",
+         "organization_id": None, "country": "Ecuador", "linkedin_url": "https://linkedin.com/in/lucia"},
+        {"id": "cy", "person_id": "py", "first_name": "Raúl", "last_name": "Paz", "name": "Raúl Paz",
+         "title": "Guardia de seguridad", "email": "raul@acme.com", "email_status": "verified",
+         "organization_id": None, "country": "Ecuador"},                      # revelado, pero no cumple el cargo
+        {"id": "cz", "person_id": "pz", "first_name": "Otro", "last_name": "X", "name": "Otro X",
+         "title": "Gerente General", "email": "otro@otraempresa.com", "email_status": "verified",
+         "organization_id": "zzz", "country": "Ecuador"},                     # de otra empresa: no entra
+    ]
+    r = buscar(c)
+    orden = [x["id"] for x in r["candidatos"]]
+    assert orden[:2] == ["p12", "px"] or orden[:2] == ["px", "p12"]            # los dos revelados que cumplen, primero
+    assert set(orden[:2]) == {"p12", "px"} and "pz" not in orden
+    py = next(x for x in r["candidatos"] if x["id"] == "py")
+    assert py["revelado"] and not py["recomendado"] and orden.index("py") > 2
+    assert all(x["sugerido"] for x in r["candidatos"][:2]) and r["ya_revelados_apollo"] == 3
+    assert r["total"] >= len(r["candidatos"]) - 1
+    assert set(r["seleccion"][:2]) == {"p12", "px"}
+    # al confirmar los dos primeros y uno nuevo, solo el nuevo cuesta un crédito
+    r = c.post(f"/api/contactos/{r['id']}/confirmar", json={"ids": ["p12", "px", "p0"]}, headers=H).json()
+    assert fa.revelados == ["p0"] and r["gastados"] == 1
+    assert {x["correo"] for x in r["contactos"]} >= {"n12@acme.com", "lucia@acme.com", "n0@acme.com"}
+

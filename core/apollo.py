@@ -96,16 +96,22 @@ def prioridad(cargo: str) -> tuple[int | None, str]:
     return (60 if comercial else 20 if poco else 55), ""
 
 
-def preparar_candidatos(personas: list[dict]) -> list[dict]:
-    """Ordena las personas: primero las recomendadas (por prioridad); marca como sugeridas las 15 mejores."""
+def preparar_candidatos(personas: list[dict], ya_revelados=()) -> list[dict]:
+    """Ordena las personas: primero las recomendadas (por prioridad); marca como sugeridas las 15 mejores.
+
+    Las que ya tienen el correo revelado en la cuenta (`ya_revelados`, ids) y cumplen el filtro de cargo van
+    primero, antes que las nuevas: no gastan créditos. Las que no cumplen el cargo siguen sin recomendarse."""
+    ya = {str(i) for i in ya_revelados}
     vistos, out = set(), []
     for p in personas:
         if not p.get("id") or p["id"] in vistos:
             continue
         vistos.add(p["id"])
         pr, motivo = prioridad(p.get("cargo", ""))
-        out.append({**p, "prioridad": pr if pr is not None else -1, "recomendado": pr is not None, "motivo": motivo})
-    out.sort(key=lambda c: -c["prioridad"])            # estable: dentro del mismo nivel, el orden de Apollo
+        out.append({**p, "prioridad": pr if pr is not None else -1, "recomendado": pr is not None, "motivo": motivo,
+                    "ya_revelado": str(p["id"]) in ya})
+    # estable: dentro del mismo nivel, el orden de Apollo
+    out.sort(key=lambda c: (0 if c["ya_revelado"] and c["recomendado"] else 1, -c["prioridad"]))
     for i, c in enumerate(out):
         c["sugerido"] = c["recomendado"] and i < MAX_POR_EMPRESA
     return out
@@ -605,6 +611,42 @@ def cruzar_guardados(candidatos: list[dict], contactos: list[dict]) -> dict[str,
                    and (norm(c.get("first_name")), norm(c.get("title"))) == clave]
         if len(iguales) == 1:
             out[pid] = _persona(iguales[0])
+    return out
+
+
+def correo_verificado(persona: dict) -> bool:
+    """El correo sirve para el archivo final: existe y Apollo lo da por verificado (como pide `confirmar`)."""
+    return correo_real(persona.get("correo")) and persona.get("estado_correo") in ("verified", "")
+
+
+def candidatos_guardados(contactos: list[dict], *, org_id: str = "", dominio: str = "", pais: str = "",
+                         excluir=()) -> list[tuple[dict, dict]]:
+    """Contactos de la cuenta, con correo verificado ya revelado, que son de esta empresa y que la búsqueda de
+    personas no trajo. Devuelve [(candidato, datos como los de `revelar`)].
+
+    Son de la empresa si coincide el id de empresa de Apollo o el dominio del correo. Con `pais`, solo los de
+    ese país (si el contacto no dice país, se deja pasar)."""
+    ya = {str(i) for i in excluir}
+    dominio = dominio_de(dominio) if dominio else ""
+    out = []
+    for c in contactos:
+        pid = str(c.get("person_id") or "")
+        if not pid or pid in ya or not correo_real(c.get("email")):
+            continue
+        persona = _persona(c)
+        if not correo_verificado(persona):
+            continue
+        dom_correo = persona["correo"].rsplit("@", 1)[-1].lower()
+        de_la_empresa = bool(org_id and str(c.get("organization_id") or "") == str(org_id)) or bool(
+            dominio and (dom_correo == dominio or dom_correo.endswith("." + dominio)))
+        if not de_la_empresa:
+            continue
+        if pais and persona["pais"] and not mismo_pais(persona["pais"], pais):
+            continue
+        ya.add(pid)
+        out.append(({"id": pid, "first_name": persona["first_name"], "cargo": " ".join(persona["cargo"].split()),
+                     "empresa_apollo": persona["empresa_apollo"],
+                     "org_id": str(c.get("organization_id") or org_id or "")}, persona))
     return out
 
 
