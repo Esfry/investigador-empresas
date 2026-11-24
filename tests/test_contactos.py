@@ -543,8 +543,12 @@ def test_candidatos_guardados_filtra_empresa_pais_y_correo():
     cand, persona = uno()[0]
     assert cand["cargo"] == "Gerente Comercial" and cand["org_id"] == "o1" and persona["correo"] == "ana@acme.com"
     assert uno(organization_id="otra", email="ana@otra.com") == []                   # otra empresa
-    assert [c["id"] for c, _ in uno(organization_id=None)] == ["x1"]                 # por el dominio del correo
-    assert [c["id"] for c, _ in uno(organization_id="otra", email="ana@mail.acme.com")] == ["x1"]
+    assert uno(organization_id="otra") == []         # otra ficha de Apollo con el mismo dominio: no entra
+    assert uno(organization_id="otra", email="ana@mail.acme.com") == []
+    assert [c["id"] for c, _ in uno(organization_id=None)] == ["x1"]                 # sin empresa: por el correo
+    assert [c["id"] for c, _ in uno(organization_id=None, email="ana@mail.acme.com")] == ["x1"]
+    # sin empresa elegida (no se conoce el id), el dominio del correo basta
+    assert ap.candidatos_guardados([{**base, "organization_id": "otra"}], org_id="", dominio="acme.com") != []
     assert uno(country="Perú") == []                                                 # otro país
     assert [c["id"] for c, _ in uno(country="")] == ["x1"]                           # sin país: pasa
     assert uno(email="email_not_unlocked@acme.com") == []                            # no revelado

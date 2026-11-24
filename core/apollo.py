@@ -624,8 +624,9 @@ def candidatos_guardados(contactos: list[dict], *, org_id: str = "", dominio: st
     """Contactos de la cuenta, con correo verificado ya revelado, que son de esta empresa y que la búsqueda de
     personas no trajo. Devuelve [(candidato, datos como los de `revelar`)].
 
-    Son de la empresa si coincide el id de empresa de Apollo o el dominio del correo. Con `pais`, solo los de
-    ese país (si el contacto no dice país, se deja pasar)."""
+    Son de la empresa si coincide el id de empresa de Apollo. Solo cuando el contacto no trae su empresa (o no se
+    conoce el id) se mira el dominio del correo. Con `pais`, solo los de ese país (si el contacto no dice país,
+    se deja pasar)."""
     ya = {str(i) for i in excluir}
     dominio = dominio_de(dominio) if dominio else ""
     out = []
@@ -637,8 +638,11 @@ def candidatos_guardados(contactos: list[dict], *, org_id: str = "", dominio: st
         if not correo_verificado(persona):
             continue
         dom_correo = persona["correo"].rsplit("@", 1)[-1].lower()
-        de_la_empresa = bool(org_id and str(c.get("organization_id") or "") == str(org_id)) or bool(
-            dominio and (dom_correo == dominio or dom_correo.endswith("." + dominio)))
+        oid = str(c.get("organization_id") or "")
+        if org_id and oid:
+            de_la_empresa = oid == str(org_id)          # empresa elegida: solo esa ficha de Apollo, no otra parecida
+        else:                                           # el contacto no dice su empresa: se juzga por el correo
+            de_la_empresa = bool(dominio and (dom_correo == dominio or dom_correo.endswith("." + dominio)))
         if not de_la_empresa:
             continue
         if pais and persona["pais"] and not mismo_pais(persona["pais"], pais):
