@@ -77,6 +77,7 @@ document.addEventListener("alpine:init", () => {
     // formulario
     modo: "una", datos: {}, tabla: tablaVacia(), forzar: false, lanzando: false,
     // trabajo abierto
+    confMatriz: {},      // casa matriz confirmada por la persona cuando el Perfilamiento asumió «la propia empresa»
     trabajo: null, sondeo: null, filtro: "todas", busqueda: "", seleccion: null, vistaRes: null,
     exp: { dudosas: true, ia: true, encabezados: false }, copiando: false,
     // otras vistas
@@ -411,6 +412,35 @@ document.addEventListener("alpine:init", () => {
       });
     },
 
+    // Casa matriz asumida por el Perfilamiento («la propia empresa», por revisar): la persona confirma o escribe la real
+    // antes de seguir con Grupo empresarial o Infraestructura. Solo aplica al empezar por Perfilamiento.
+    claveMatriz(f) { return (this.trabajo?.id || "") + "|" + normal(f.nombre || f.razon_social || ""); },
+    get pendientesMatriz() {
+      const t = this.trabajo;
+      if (!t || t.bloque !== "perfil" || this.activo) return [];
+      return this.filas.filter(f => f._campos_detalle?.matriz?.propia);
+    },
+    confirmacion(f) { return this.confMatriz[this.claveMatriz(f)] || null; },
+    get matrizSinConfirmar() { return this.pendientesMatriz.some(f => !this.confirmacion(f)); },
+    confirmarPropia(f) {
+      const propia = f.razon_social && f.razon_social !== "No encontrado" ? f.razon_social : f.nombre;
+      this.confMatriz = { ...this.confMatriz, [this.claveMatriz(f)]: {
+        propia: true, matriz: propia, pais: f.pais_matriz || f.pais, id_tipo: f.tipo_id_matriz || f.tipo_id || "",
+        id_num: f.id_matriz || f.numero_id || "" } };
+    },
+    abrirOtraMatriz(f) {
+      this.confMatriz = { ...this.confMatriz, [this.claveMatriz(f)]: { editando: true, propia: false, matriz: "", pais: "", id_tipo: "", id_num: "" } };
+    },
+    guardarOtraMatriz(f) {
+      const c = this.confirmacion(f); if (!c) return;
+      if (!(c.matriz || "").trim() || !(c.pais || "").trim()) { this.avisar("Escribe el nombre y el país de la casa matriz.", true); return; }
+      this.confMatriz = { ...this.confMatriz, [this.claveMatriz(f)]: { ...c, editando: false, matriz: c.matriz.trim(), pais: c.pais.trim(), id_num: (c.id_num || "").trim() } };
+    },
+    deshacerMatriz(f) {
+      const m = { ...this.confMatriz }; delete m[this.claveMatriz(f)]; this.confMatriz = m;
+    },
+    matrizConfirmada(f) { const c = this.confirmacion(f); return c && !c.editando ? c : null; },
+
     // siguiente investigación con los mismos datos (Perfilamiento → Grupo / Infraestructura; Grupo → Infraestructura)
     get siguientes() {
       const t = this.trabajo;
@@ -429,6 +459,7 @@ document.addEventListener("alpine:init", () => {
       return d && d.veredicto !== "confirmado" ? "" : v;
     },
     siguiente(destino) {
+      if (this.matrizSinConfirmar) { this.avisar("Primero confirma la casa matriz de las empresas marcadas.", true); return; }
       const t = this.trabajo; const empresas = []; const vistos = new Set(); let omitidas = 0;
       const agregar = e => { const k = normal(e.nombre).trim(); if (!k || vistos.has(k)) return; vistos.add(k); empresas.push(e); };
       if (t.bloque === "perfil") {
@@ -436,12 +467,15 @@ document.addEventListener("alpine:init", () => {
           const v = c => this.valorSeguro(f, c);
           const det = f._campos_detalle || {};
           const ok = c => det[c]?.veredicto === "confirmado" ? det[c].valor : "";
+          const mc = this.matrizConfirmada(f);          // casa matriz que la persona confirmó o escribió
+          const m = mc ? { matriz: mc.matriz, pais: mc.pais, tipo: mc.id_tipo, id: mc.id_num }
+                       : { matriz: v("matriz"), pais: v("pais_matriz"), tipo: v("tipo_id_matriz"), id: v("id_matriz") };
           if (destino === "grupo") {
-            agregar({ nombre: f.nombre, pais: f.pais, id_tipo: v("tipo_id"), id_num: v("numero_id"), matriz: v("matriz"),
-                      pais_matriz: v("pais_matriz"), id_tipo_matriz: v("tipo_id_matriz"), id_matriz: v("id_matriz"),
+            agregar({ nombre: f.nombre, pais: f.pais, id_tipo: v("tipo_id"), id_num: v("numero_id"), matriz: m.matriz,
+                      pais_matriz: m.pais, id_tipo_matriz: m.tipo, id_matriz: m.id,
                       matriz_global: ok("matriz_global"), pais_matriz_global: ok("pais_matriz_global") });
-          } else if (v("matriz")) {
-            agregar({ nombre: v("matriz"), pais: v("pais_matriz"), id_tipo: v("tipo_id_matriz"), id_num: v("id_matriz") });
+          } else if (m.matriz) {
+            agregar({ nombre: m.matriz, pais: m.pais, id_tipo: m.tipo, id_num: m.id });
           } else omitidas++;
         }
       } else {

@@ -485,3 +485,16 @@ table.simple select.ct-role { min-width: 9.5rem; }
   background: color-mix(in srgb, var(--grafito) 55%, transparent); backdrop-filter: blur(2px); }
 .version-nueva .dialogo { position: static; transform: none; width: min(460px, 100%); }
 .ct-titulo-pais h2 { margin-right: auto; }
+
+/* Confirmar la casa matriz asumida (Perfilamiento → Grupo / Infraestructura) */
+.conf-matriz { margin-top: 1.6rem; display: grid; gap: .7rem; padding: 1rem 1.1rem; border-radius: var(--r-chico);
+  background: var(--revisar-suave); border: 1px solid color-mix(in srgb, var(--revisar) 35%, transparent); }
+.conf-matriz h2 { font-size: 1.05rem; }
+.conf-fila { display: grid; gap: .6rem; padding: .8rem .9rem; border-radius: var(--r-chico); background: var(--hoja); border: 1px solid var(--linea); }
+.conf-quien { display: grid; gap: .1rem; }
+.conf-acciones { display: flex; flex-wrap: wrap; gap: .5rem; }
+.conf-otra { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: .6rem; align-items: end; }
+.conf-otra .conf-acciones { grid-column: 1 / -1; }
+.conf-hecha { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem; }
+.conf-ok { font-size: .9rem; font-weight: 600; color: var(--verificado); }
+.siguiente.bloqueado { opacity: .55; cursor: not-allowed; }

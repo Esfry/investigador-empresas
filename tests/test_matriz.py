@@ -333,6 +333,7 @@ def test_la_matriz_propia_viene_encendida_y_pide_revisar_en_emis_o_supercias(aju
     assert fila["matriz"] == "Novacero S.A."
     assert "EMIS" in fila["observaciones"] and "Superintendencia" in fila["observaciones"]
     assert fila["perfilamiento"] == "Incompleto"
+    assert fila["_campos_detalle"]["matriz"].get("propia") is True      # la pantalla pide confirmarla antes de seguir
 
 
 

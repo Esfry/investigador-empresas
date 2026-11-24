@@ -452,12 +452,49 @@
             </div>
           </div>
 
+          <!-- Casa matriz asumida por el Perfilamiento: se confirma antes de seguir -->
+          <section class="conf-matriz" x-show="pendientesMatriz.length" aria-label="Confirmar casa matriz">
+            <h2>Confirma la casa matriz</h2>
+            <p class="chico muted">No se halló una controlante en la web, así que se asumió que cada empresa es su propia casa matriz.
+              Revísalo en EMIS o en la Superintendencia de Compañías (nómina de accionistas) y confirma, o escribe la real. Con esto se sigue a Grupo empresarial e Infraestructura.</p>
+            <template x-for="f in pendientesMatriz" :key="claveMatriz(f)">
+              <div class="conf-fila">
+                <div class="conf-quien"><b x-text="f.nombre"></b>
+                  <small class="muted">Casa matriz asumida: <span x-text="f.matriz"></span></small></div>
+                <!-- sin decidir -->
+                <div class="conf-acciones" x-show="!confirmacion(f)">
+                  <button type="button" class="btn" @click="confirmarPropia(f)">Sí, es ella misma</button>
+                  <button type="button" class="btn btn-plano" @click="abrirOtraMatriz(f)">Es otra</button>
+                </div>
+                <!-- escribe la real -->
+                <template x-if="confirmacion(f)?.editando"><div class="conf-otra">
+                  <label class="campo"><span>Casa matriz directa</span>
+                    <input type="text" x-model="confirmacion(f).matriz" placeholder="Razón social"></label>
+                  <label class="campo"><span>País</span>
+                    <input type="text" x-model="confirmacion(f).pais" placeholder="Ej. Uruguay"></label>
+                  <label class="campo"><span>Identificación <span class="opc">(opcional)</span></span>
+                    <input type="text" x-model="confirmacion(f).id_num" placeholder="RUT, NIT, RUC…"></label>
+                  <div class="conf-acciones">
+                    <button type="button" class="btn btn-tinta" @click="guardarOtraMatriz(f)">Guardar</button>
+                    <button type="button" class="btn btn-plano" @click="deshacerMatriz(f)">Cancelar</button>
+                  </div>
+                </div></template>
+                <!-- decidido -->
+                <div class="conf-hecha" x-show="matrizConfirmada(f)">
+                  <span class="conf-ok" x-text="matrizConfirmada(f)?.propia ? 'Confirmada: es ella misma' : ('Casa matriz: ' + (matrizConfirmada(f)?.matriz || '') + ' (' + (matrizConfirmada(f)?.pais || '') + ')')"></span>
+                  <button type="button" class="btn btn-plano" @click="deshacerMatriz(f)">Cambiar</button>
+                </div>
+              </div>
+            </template>
+            <p class="chico muted" x-show="matrizSinConfirmar">Faltan empresas por confirmar para poder seguir.</p>
+          </section>
+
           <section class="siguientes" x-show="siguientes.length" aria-label="Siguiente investigación">
             <h2>Seguir con</h2>
             <p class="chico muted">Arranca la siguiente investigación con lo que ya encontró esta: no tienes que volver a escribir nada.</p>
             <div class="siguientes-lista">
               <template x-for="s in siguientes" :key="s.id">
-                <button type="button" class="siguiente" @click="siguiente(s.id)">
+                <button type="button" class="siguiente" :class="matrizSinConfirmar ? 'bloqueado' : ''" :aria-disabled="matrizSinConfirmar" @click="siguiente(s.id)">
                   <span class="glifo"><svg aria-hidden="true"><use :href="'#i-' + (s.id === 'grupo' ? 'grupo' : 'planta')"/></svg></span>
                   <span><b x-text="s.titulo"></b><small x-text="s.desc"></small></span>
                   <svg class="flecha" aria-hidden="true"><use href="#i-flecha"/></svg>

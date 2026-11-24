@@ -874,7 +874,7 @@ def aplicar_matriz_propia(e: Empresa, row: dict) -> bool:
         if row.get(campo) in ("", NO_ENCONTRADO, None) and valor not in ("", NO_ENCONTRADO, None):
             row[campo] = valor
     row["_campos_detalle"]["matriz"] = {
-        "valor": razon, "fuente_id": "", "cita": "", "url": "", "veredicto": "dudoso",
+        "valor": razon, "fuente_id": "", "cita": "", "url": "", "veredicto": "dudoso", "propia": True,
         "motivo": "no se halló una controlante; se asume la propia empresa. Verificar la nómina de accionistas en EMIS o en la Superintendencia de Compañías"}
     return True
 
