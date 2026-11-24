@@ -32,6 +32,7 @@ class FakeApollo:
 
     def __init__(self):
         self.revelados, self.org_busquedas, self.fallar_revelar = [], 0, False
+        self.guardados, self.fallar_cruce, self.palabras_guardados = [], False, None
 
     DIRECTORIO = [
         {"id": "oa", "nombre": "Adelca", "dominio": "adelca.com", "linkedin": "http://www.linkedin.com/company/adelcaecuador"},
@@ -54,6 +55,12 @@ class FakeApollo:
         self.ultima_busqueda = {"dominio": dominio, "org_id": org_id, "pais": pais}
         return [{"id": f"p{i}", "first_name": f"Nombre{i}", "cargo": c, "empresa_apollo": "Acme"}
                 for i, c in enumerate(CARGOS)], len(CARGOS)
+
+    def contactos_guardados(self, palabras, max_paginas=5):
+        self.palabras_guardados = palabras
+        if self.fallar_cruce:
+            raise ap.ApolloError("Apollo está limitando las consultas por minuto.", 429)
+        return self.guardados
 
     def revelar(self, ids):
         if self.fallar_revelar:
@@ -430,3 +437,147 @@ def test_cliente_filtra_personas_por_pais():
     ap.Apollo("k", sesion=ses).buscar_personas(dominio="a.com", pais="Perú")
     ap.Apollo("k", sesion=ses).buscar_personas(dominio="a.com")
     assert ses.cuerpos[0]["person_locations"] == ["Peru"] and "person_locations" not in ses.cuerpos[1]
+
+
+# ------------------------------------------------------------------ contactos ya revelados en la cuenta
+def _contacto_guardado(n, **extra):
+    return {"id": f"c{n}", "person_id": f"p{n}", "first_name": f"Nombre{n}", "last_name": f"Apellido{n}",
+            "name": f"Nombre{n} Apellido{n}", "title": CARGOS[n], "email": f"n{n}@acme.com",
+            "email_status": "verified", "linkedin_url": f"https://linkedin.com/in/n{n}", "city": "Quito",
+            "state": "Pichincha", "country": "Ecuador", **extra}
+
+
+def test_cruzar_guardados_por_id_y_sin_falsos_positivos():
+    cand = [{"id": "p0", "first_name": "Nombre0", "cargo": CARGOS[0], "org_id": "o1"},
+            {"id": "p1", "first_name": "Nombre1", "cargo": CARGOS[1], "org_id": "o1"},
+            {"id": "p2", "first_name": "Nombre2", "cargo": CARGOS[2], "org_id": "o1"}]
+    guardados = [_contacto_guardado(0),
+                 _contacto_guardado(1, email="email_not_unlocked@acme.com"),       # sigue sin revelar
+                 _contacto_guardado(5)]                                           # otra persona: no es candidata
+    out = ap.cruzar_guardados(cand, guardados)
+    assert set(out) == {"p0"} and out["p0"]["correo"] == "n0@acme.com" and out["p0"]["nombre"] == "Nombre0 Apellido0"
+    assert out["p0"]["estado_correo"] == "verified"
+
+
+def test_cruzar_guardados_sin_id_solo_si_es_unico_y_de_la_misma_empresa():
+    cand = [{"id": "p0", "first_name": "Nombre0", "cargo": CARGOS[0], "org_id": "o1"}]
+    sin_id = _contacto_guardado(0, person_id=None, organization_id="o1")
+    assert set(ap.cruzar_guardados(cand, [sin_id])) == {"p0"}
+    assert ap.cruzar_guardados(cand, [sin_id, dict(sin_id, id="c99", email="otro@acme.com")]) == {}   # dos iguales
+    assert ap.cruzar_guardados(cand, [dict(sin_id, organization_id="o2")]) == {}                       # otra empresa
+    assert ap.cruzar_guardados(cand, [dict(sin_id, organization_id=None)]) == {}
+
+
+def test_cliente_contactos_guardados_pagina_y_no_repite():
+    class Resp:
+        status_code, text = 200, ""
+        def __init__(self, data):
+            self._d = data
+        def json(self):
+            return self._d
+
+    class Ses:
+        def __init__(self, resps):
+            self.resps, self.cuerpos = list(resps), []
+        def post(self, url, json, timeout, headers):
+            self.cuerpos.append((url, json))
+            return Resp(self.resps.pop(0))
+
+    pag1 = {"contacts": [{"id": f"c{i}", "person_id": f"p{i}", "email": f"{i}@a.com"} for i in range(ap.POR_PAGINA)],
+            "pagination": {"total_pages": 2}}
+    pag2 = {"contacts": [{"id": "c0", "person_id": "p0"}, {"id": "cx", "person_id": "px"}],   # c0 ya venía
+            "pagination": {"total_pages": 2}}
+    ses = Ses([pag1, pag2])
+    out = ap.Apollo("k", sesion=ses).contactos_guardados(["acme.com", ""])
+    assert len(out) == ap.POR_PAGINA + 1 and len(ses.cuerpos) == 2          # el nombre vacío no consulta
+    assert all(u.endswith("/contacts/search") for u, _ in ses.cuerpos)
+    assert ses.cuerpos[0][1]["q_keywords"] == "acme.com" and ses.cuerpos[1][1]["page"] == 2
+
+
+def test_buscar_marca_ya_revelados_y_confirmar_no_los_cobra(entorno):
+    c, db, fa = entorno
+    fa.guardados = [_contacto_guardado(0), _contacto_guardado(1)]
+    r = buscar(c)
+    assert r["ya_revelados_apollo"] == 2 and r["aviso_cruce"] == ""
+    assert fa.palabras_guardados[0] == "acme.com"
+    ya = {x["id"] for x in r["candidatos"] if x["revelado"]}
+    assert ya == {"p0", "p1"}
+    r = c.post(f"/api/contactos/{r['id']}/confirmar", json={"ids": ["p0", "p1", "p4"]}, headers=H).json()
+    assert fa.revelados == ["p4"] and r["gastados"] == 1                      # solo p4 gasta crédito
+    correos = {x["id"]: x["correo"] for x in r["contactos"]}
+    assert correos["p0"] == "n0@acme.com" and correos["p1"] == "n1@acme.com"
+    assert c.get("/api/contactos").json()["uso"]["hoy"] == 1
+
+
+def test_si_falla_el_cruce_la_busqueda_sigue_y_avisa(entorno):
+    c, db, fa = entorno
+    fa.fallar_cruce = True
+    r = buscar(c)
+    assert r["ya_revelados_apollo"] == 0 and "limitando" in r["aviso_cruce"] and r["n_candidatos"] == len(CARGOS)
+    assert not any(x["revelado"] for x in r["candidatos"])
+
+
+# ------------------------------------------------------------------ prioridad de los ya revelados
+def test_preparar_candidatos_prioriza_ya_revelados_que_cumplen_el_cargo():
+    personas = [{"id": f"p{i}", "first_name": f"N{i}", "cargo": c} for i, c in enumerate(CARGOS)]
+    # p12 («Jefe de Planta 2»): cumple el cargo. p6 («Guardia de seguridad») y p2 (RRHH): no lo cumplen.
+    cand = ap.preparar_candidatos(personas, ya_revelados={"p12", "p6", "p2"})
+    ids = [c["id"] for c in cand]
+    assert ids[0] == "p12" and cand[0]["ya_revelado"] and cand[0]["sugerido"]       # antes que «Gerente General»
+    assert ids[1] == "p0"                                                           # luego, el orden de siempre
+    for malo in ("p6", "p2"):
+        c = next(x for x in cand if x["id"] == malo)
+        assert c["ya_revelado"] and not c["recomendado"] and not c["sugerido"]
+    assert sum(c["sugerido"] for c in cand) == 15
+    # sin revelados, el orden no cambia
+    assert [c["id"] for c in ap.preparar_candidatos(personas)] == [c["id"] for c in ap.preparar_candidatos(personas, ())]
+    assert ap.preparar_candidatos(personas)[0]["id"] == "p0"
+
+
+def test_candidatos_guardados_filtra_empresa_pais_y_correo():
+    base = {"person_id": "x1", "first_name": "Ana", "last_name": "Ríos", "title": "Gerente Comercial",
+            "email": "ana@acme.com", "email_status": "verified", "organization_id": "o1", "country": "Ecuador"}
+    def uno(**extra):
+        return ap.candidatos_guardados([{**base, **extra}], org_id="o1", dominio="acme.com", pais="Ecuador")
+    assert [c["id"] for c, _ in uno()] == ["x1"]
+    cand, persona = uno()[0]
+    assert cand["cargo"] == "Gerente Comercial" and cand["org_id"] == "o1" and persona["correo"] == "ana@acme.com"
+    assert uno(organization_id="otra", email="ana@otra.com") == []                   # otra empresa
+    assert [c["id"] for c, _ in uno(organization_id=None)] == ["x1"]                 # por el dominio del correo
+    assert [c["id"] for c, _ in uno(organization_id="otra", email="ana@mail.acme.com")] == ["x1"]
+    assert uno(country="Perú") == []                                                 # otro país
+    assert [c["id"] for c, _ in uno(country="")] == ["x1"]                           # sin país: pasa
+    assert uno(email="email_not_unlocked@acme.com") == []                            # no revelado
+    assert uno(email_status="unavailable") == []                                     # correo no verificado
+    assert uno(person_id=None) == []
+    assert ap.candidatos_guardados([base], org_id="o1", excluir={"x1"}) == []        # ya viene en la búsqueda
+
+
+def test_ya_revelado_que_la_busqueda_no_trajo_aparece_primero_y_preseleccionado(entorno):
+    c, db, fa = entorno
+    fa.guardados = [
+        _contacto_guardado(12),                                              # también está en la búsqueda
+        {"id": "cx", "person_id": "px", "first_name": "Lucía", "last_name": "Mora", "name": "Lucía Mora",
+         "title": "Gerente de Operaciones", "email": "lucia@acme.com", "email_status": "verified",
+         "organization_id": None, "country": "Ecuador", "linkedin_url": "https://linkedin.com/in/lucia"},
+        {"id": "cy", "person_id": "py", "first_name": "Raúl", "last_name": "Paz", "name": "Raúl Paz",
+         "title": "Guardia de seguridad", "email": "raul@acme.com", "email_status": "verified",
+         "organization_id": None, "country": "Ecuador"},                      # revelado, pero no cumple el cargo
+        {"id": "cz", "person_id": "pz", "first_name": "Otro", "last_name": "X", "name": "Otro X",
+         "title": "Gerente General", "email": "otro@otraempresa.com", "email_status": "verified",
+         "organization_id": "zzz", "country": "Ecuador"},                     # de otra empresa: no entra
+    ]
+    r = buscar(c)
+    orden = [x["id"] for x in r["candidatos"]]
+    assert orden[:2] == ["p12", "px"] or orden[:2] == ["px", "p12"]            # los dos revelados que cumplen, primero
+    assert set(orden[:2]) == {"p12", "px"} and "pz" not in orden
+    py = next(x for x in r["candidatos"] if x["id"] == "py")
+    assert py["revelado"] and not py["recomendado"] and orden.index("py") > 2
+    assert all(x["sugerido"] for x in r["candidatos"][:2]) and r["ya_revelados_apollo"] == 3
+    assert r["total"] >= len(r["candidatos"]) - 1
+    assert set(r["seleccion"][:2]) == {"p12", "px"}
+    # al confirmar los dos primeros y uno nuevo, solo el nuevo cuesta un crédito
+    r = c.post(f"/api/contactos/{r['id']}/confirmar", json={"ids": ["p12", "px", "p0"]}, headers=H).json()
+    assert fa.revelados == ["p0"] and r["gastados"] == 1
+    assert {x["correo"] for x in r["contactos"]} >= {"n12@acme.com", "lucia@acme.com", "n0@acme.com"}
+
