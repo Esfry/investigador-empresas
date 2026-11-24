@@ -214,8 +214,9 @@ La casa matriz directa deriva el grupo empresarial y la infraestructura, así qu
   Cada investigación gasta como mucho 6 créditos (`FIRECRAWL_POR_BLOQUE`) y el equipo, 900 al mes (`FIRECRAWL_TOPE_MES`).
   La nota de cada resultado dice cuántos gastó.
 - **Nombres que no son empresas** («accionistas nacionales», «varios») se descartan como casa matriz.
-- **Matriz propia.** Si después de las dos pasadas no hay una controlante distinta, se anota la propia empresa como casa
-  matriz (así lo hace el equipo en su Excel) y queda **por revisar**. Se apaga con `MATRIZ_PROPIA=0`.
+- **Matriz propia (apagada por defecto).** Con `MATRIZ_PROPIA=1`, si después de las dos pasadas no hay una controlante
+  distinta se anota la propia empresa como casa matriz y queda **por revisar**. Está apagada porque en la medición contra
+  el Excel de referencia acertó 1 de 6 y puso un dato equivocado en 4 (donde sí había una controlante real).
 
 **Tiempos.** Las consultas se buscan en lotes de 3 a la vez, las páginas se leen a la vez con un tope de
 `LECTURA_MAX_S` (30 s por defecto: la que no alcanza se queda con el resumen del buscador) y ninguna llamada a Gemini puede pasar de

@@ -63,7 +63,7 @@ class Settings:
     page_chars: int = 6000          # caracteres por página
     lectura_max_s: float = 30       # tope para leer las páginas de un bloque: las que no alcanzan se quedan con el resumen
     matriz_refuerzo: bool = True    # 2.ª pasada enfocada en la casa matriz directa cuando la 1.ª no la deja confirmada
-    matriz_propia: bool = True      # si no hay controlante distinta, la casa matriz es la propia empresa (queda «por revisar»)
+    matriz_propia: bool = False     # si no hay controlante distinta, anotar la propia empresa como matriz («por revisar»); apagado: en la medición acertó 1 de 6 y erró 4
     firecrawl_por_bloque: int = 6   # créditos de Firecrawl que puede gastar una investigación (una empresa, un bloque)
     results_per_query: int = 6
     cache_days: int = 180
@@ -107,7 +107,7 @@ class Settings:
             page_chars=_num("PAGE_CHARS", 6000, int),
             lectura_max_s=_num("LECTURA_MAX_S", 30, float),
             matriz_refuerzo=os.getenv("MATRIZ_REFUERZO", "1").strip() != "0",
-            matriz_propia=os.getenv("MATRIZ_PROPIA", "1").strip() != "0",
+            matriz_propia=os.getenv("MATRIZ_PROPIA", "0").strip() == "1",
             firecrawl_por_bloque=_num("FIRECRAWL_POR_BLOQUE", 6, int),
             results_per_query=_num("RESULTS_PER_QUERY", 6, int),
             cache_days=_num("CACHE_DAYS", 180, int),

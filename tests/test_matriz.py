@@ -250,6 +250,7 @@ def test_sin_refuerzo_no_hay_segunda_pasada(ajustes):
 def test_si_la_segunda_pasada_no_halla_controlante_la_matriz_es_la_propia_empresa_por_revisar(ajustes):
     llm = LLMDosPasadas()
     llm.segunda_encuentra = False
+    ajustes.matriz_propia = True
     res = perfil(ajustes, llm)
     fila = res.filas[0]
     assert fila["matriz"] == "Novacero S.A." and fila["id_matriz"] == "0590038601001" and fila["pais_matriz"] == "Ecuador"
@@ -322,3 +323,11 @@ def test_las_consultas_de_matriz_incluyen_los_registros_oficiales_del_pais():
     assert any("site:supercias.gob.ec" in x for x in q)
     q_peru = queries_matriz(Empresa(nombre="Electro Dunas S.A.A.", pais="Perú"), {"matriz": "No encontrado", "_campos_detalle": {}})
     assert any("site:smv.gob.pe" in x for x in q_peru)
+
+
+def test_la_matriz_propia_viene_apagada_por_defecto(ajustes):
+    assert ajustes.matriz_propia is False
+    llm = LLMDosPasadas()
+    llm.segunda_encuentra = False
+    fila = perfil(ajustes, llm).filas[0]
+    assert fila["matriz"] != "Novacero S.A."

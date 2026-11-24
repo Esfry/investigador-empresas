@@ -1188,7 +1188,7 @@ def research_empresa(e: Empresa, *, bloque: str, llm, search, fetch, db, usuario
                             res.descartadas += extra
                             res.avisos += av2
                             completa = completa and ok2
-                        if getattr(settings, "matriz_propia", True) and aplicar_matriz_propia(e, fila):
+                        if getattr(settings, "matriz_propia", False) and aplicar_matriz_propia(e, fila):
                             res.notas.append("Casa matriz: no se halló una controlante distinta; se anotó la propia "
                                              "empresa (por revisar).")
                         _finalizar_perfil(fila)
