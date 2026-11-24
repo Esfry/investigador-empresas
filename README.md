@@ -131,7 +131,7 @@ El 27-oct-2026, con la clave del equipo: `gemini-flash-lite-latest` acertó todo
 `gemini-flash-latest` y `gemini-3.8-flash` también acertaron, pero tardaron 3 y 9 minutos; los Pro y los Omni
 no tienen cuota gratuita. Por eso el modelo por defecto es `gemini-flash-lite-latest`, con
 `gemini-3.5-flash-lite` y `gemini-flash-latest` de respaldo si está saturado. Cada persona puede cambiar el
-suyo en *Ajustes*. Ninguna llamada espera más de 90 segundos (`GEMINI_TIMEOUT`): si se pasa, se usa el respaldo.
+suyo en *Ajustes*. Ninguna llamada espera más de 60 segundos (`GEMINI_TIMEOUT`): si se pasa, se usa el respaldo. Y toda la llamada, con reintentos y respaldos, se corta a los 120 s (`GEMINI_TOTAL_S`).
 
 ## Publicar en internet (gratis)
 
@@ -198,8 +198,34 @@ cuando Google reinicia la cuota. Google ya no publica la cuota gratuita por mode
   solo lugar: `PERFIL_COLS` en `core/schemas.py`.
 - Con modelos gratuitos habrá más `No encontrado` y más filas por revisar que con modelos de pago.
   **Revisa siempre antes de pegar**, sobre todo identificaciones y la pertenencia al grupo.
-- No entra a los buscadores de los registros oficiales (SUNAT, RUES, SII…): llega a ellos solo si están
-  indexados. Las guías de `guias/` apuntan las búsquedas a esas fuentes con `site:`.
+- No llena formularios de los registros oficiales (SUNAT, RUES, SII, el portal de accionistas de la SCVS…): llega a
+  sus páginas solo si están indexadas. Las guías de `guias/` apuntan las búsquedas a esas fuentes con `site:`.
+
+## Casa matriz directa y sitios oficiales
+
+La casa matriz directa deriva el grupo empresarial y la infraestructura, así que es lo que más se cuida:
+
+- **Segunda pasada.** Si el perfilamiento no deja confirmada la casa matriz directa (o su identificación), se hace otra
+  búsqueda con fuentes distintas: los registros oficiales de cada país (consultas `matriz:` de `guias/paises/`) y la web de
+  la propia empresa. Gasta 2 llamadas más a Gemini y unos 15-30 s. Se apaga con `MATRIZ_REFUERZO=0`.
+- **Sitios oficiales con Firecrawl.** Las páginas de registros, superintendencias y reguladores (`.gob.`, `.gov.`, SCVS, SMV,
+  CMF, RUES…) se leen primero con Firecrawl, que entra con su propia infraestructura: la app no hace varias peticiones
+  seguidas desde tu IP y el sitio no la bloquea. Sin créditos o sin clave se leen directo, con 2,5 s de pausa por dominio.
+  Cada investigación gasta como mucho 6 créditos (`FIRECRAWL_POR_BLOQUE`) y el equipo, 900 al mes (`FIRECRAWL_TOPE_MES`).
+  La nota de cada resultado dice cuántos gastó.
+- **Nombres que no son empresas** («accionistas nacionales», «varios») se descartan como casa matriz.
+- **Matriz propia.** Si después de las dos pasadas no se halla una controlante, se anota la propia empresa como casa
+  matriz (así lo hace el equipo en su Excel) y queda **por revisar**: la observación pide verificar la nómina de
+  accionistas en EMIS o en la Superintendencia de Compañías. Con `MATRIZ_PROPIA=0` se deja «No encontrado». En la
+  medición contra el Excel de referencia esta regla acertó pocas veces (casi todas las empresas medidas tenían una
+  controlante real que la web no muestra), por eso nunca pasa como dato confirmado.
+
+**Tiempos.** Las consultas se buscan en lotes de 3 a la vez, las páginas se leen a la vez con un tope de
+`LECTURA_MAX_S` (30 s por defecto: la que no alcanza se queda con el resumen del buscador) y ninguna llamada a Gemini puede pasar de
+`GEMINI_TOTAL_S` (120 s) contando reintentos y respaldos.
+
+**Medir.** `herramientas/benchmark_rendimiento.py` mide tiempos reales y `herramientas/evaluar_contra_referencia.py` compara
+los resultados con un Excel completo (déjalo en `referencia/GESTION_UNIVERSO.xlsx`; esa carpeta no se sube a git).
 
 ## Contactos desde un archivo de Apollo
 

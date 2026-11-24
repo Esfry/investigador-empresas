@@ -21,7 +21,8 @@ Formato de un archivo:
     ## Guía
     Texto libre para el modelo.
 
-Bloques de consulta: perfil (registro), propiedad (quién es el dueño), grupo, infra.
+Bloques de consulta: perfil (registro), propiedad (quién es el dueño), matriz (segunda pasada sobre la casa matriz
+directa: registros oficiales), grupo, infra.
 Variables: {nombre}, {corto} (sin S.A., S.A.C., etc.), {matriz} (casa matriz directa), {pais}, {id}.
 Una consulta con una variable vacía se omite. Para cambiar el comportamiento basta con editar los .md.
 """

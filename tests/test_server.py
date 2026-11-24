@@ -469,3 +469,61 @@ def test_consumo_muestra_buscadores_y_creditos_de_firecrawl(entorno):
     b = c.get("/api/consumo").json()["buscador"]
     assert b["firecrawl"] is False and b["tope_mes"] == 0 and b["usados_mes"] == 0
     assert "DuckDuckGo" in b["busqueda"]
+
+
+# ------------------------------------------------------------------ casa matriz asumida: confirmar antes de exportar
+def _perfil_con_matriz_propia(db, id_="p1"):
+    fila = {"nombre": "Novacero S.A.", "razon_social": "Novacero S.A.", "pais": "Ecuador", "tipo_id": "RUC",
+            "numero_id": "0590038601001", "matriz": "Novacero S.A.", "pais_matriz": "Ecuador",
+            "tipo_id_matriz": "RUC", "id_matriz": "0590038601001", "perfilamiento": "Incompleto",
+            "_pedidos": [], "_verificacion": "dudoso", "_motivo": "matriz: asumida",
+            "_campos_detalle": {"matriz": {"valor": "Novacero S.A.", "fuente_id": "", "cita": "", "url": "",
+                                           "veredicto": "dudoso", "propia": True, "motivo": "asumida"}}}
+    db.crear_trabajo(id_, usuario="Esteban", bloque="perfil", entrada={"empresas": []}, total=1, titulo="Novacero")
+    db.actualizar_trabajo(id_, estado="terminado", hechos=1,
+                          resultados=[{"empresa": {"nombre": "Novacero S.A."}, "filas": [fila], "descartadas": []}])
+
+
+def test_no_se_exporta_un_perfil_con_matriz_asumida_hasta_confirmarla(entorno):
+    c, app, db, _ = entorno
+    entrar(c)
+    _perfil_con_matriz_propia(db)
+    for formato in ("tsv", "csv", "xlsx"):
+        r = c.get(f"/api/trabajos/p1/exportar?formato={formato}")
+        assert r.status_code == 409 and "Novacero S.A." in r.json()["detail"], formato
+    assert c.get("/api/exportar?ids=p1").status_code == 409
+    r = c.post("/api/trabajos/p1/matriz", json={"empresa": "novacero s.a.", "propia": True}, headers=H)
+    assert r.status_code == 200 and r.json()["confirmadas"] == 1
+    assert c.get("/api/trabajos/p1/exportar?formato=tsv").status_code == 200
+    fila = c.get("/api/trabajos/p1").json()["resultados"][0]["filas"][0]
+    det = fila["_campos_detalle"]["matriz"]
+    assert det["veredicto"] == "confirmado" and det["origen"] == "persona" and det["confirmado_por"] == "Esteban"
+    assert not det.get("propia") and fila["_verificacion"] == "confirmado" and fila["matriz"] == "Novacero S.A."
+    assert "REVISAR" not in fila["observaciones"]
+
+
+def test_se_puede_escribir_otra_casa_matriz_y_cambiarla_despues(entorno):
+    c, app, db, _ = entorno
+    entrar(c)
+    _perfil_con_matriz_propia(db)
+    r = c.post("/api/trabajos/p1/matriz", headers=H, json={"empresa": "Novacero S.A.", "propia": False,
+                                                          "matriz": " Carulen   SA ", "pais": "Uruguay",
+                                                          "id_num": "217488510012"})
+    assert r.status_code == 200
+    fila = c.get("/api/trabajos/p1").json()["resultados"][0]["filas"][0]
+    assert (fila["matriz"], fila["pais_matriz"], fila["id_matriz"]) == ("Carulen SA", "Uruguay", "217488510012")
+    assert fila["tipo_id_matriz"] == "No encontrado"           # no lo dio la persona: no se inventa
+    r = c.post("/api/trabajos/p1/matriz", headers=H, json={"empresa": "Novacero S.A.", "propia": True})
+    assert r.status_code == 200                                # «Cambiar» después de confirmar
+    assert c.get("/api/trabajos/p1").json()["resultados"][0]["filas"][0]["matriz"] == "Novacero S.A."
+
+
+def test_confirmar_matriz_valida_los_datos(entorno):
+    c, app, db, _ = entorno
+    entrar(c)
+    _perfil_con_matriz_propia(db)
+    sin_nombre = c.post("/api/trabajos/p1/matriz", headers=H, json={"empresa": "Novacero S.A.", "propia": False})
+    assert sin_nombre.status_code == 400
+    otra = c.post("/api/trabajos/p1/matriz", headers=H, json={"empresa": "Otra S.A.", "propia": True})
+    assert otra.status_code == 404
+    assert c.get("/api/trabajos/p1").json()["resultados"][0]["filas"][0]["_campos_detalle"]["matriz"]["propia"]

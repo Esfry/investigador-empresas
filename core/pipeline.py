@@ -21,7 +21,7 @@ import io
 import json
 import re
 import time
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import ThreadPoolExecutor, wait
 from contextlib import contextmanager
 from dataclasses import dataclass, field, replace
 from datetime import datetime, timedelta, timezone
@@ -40,11 +40,13 @@ ETIQUETA = {"perfil": "Perfilamiento", "grupo": "Grupo empresarial", "infra": "I
 
 # Versión del formato de caché. Se sube cuando cambia QUÉ se busca o qué columnas salen, para no
 # reutilizar resultados viejos que ya no cubren lo mismo.
-CACHE_V = 6
+CACHE_V = 7
 # Versión mínima que sirve de cada bloque. Perfilamiento subió a 5 (oct-2026): antes la búsqueda de la casa
 # matriz quedaba por fuera de las fuentes y casi siempre salía «No encontrado»; esas fichas se vuelven a buscar.
 # Infraestructura subió a 6 (nov-2026): cambió el alcance (fuera oficinas y puntos de venta; filas «Complejo»).
-MIN_V = {"perfil": 5, "infra": 6}
+# Perfilamiento subió a 7 (nov-2026): segunda pasada enfocada en la casa matriz directa; las fichas viejas con la
+# casa matriz sin confirmar se vuelven a buscar.
+MIN_V = {"perfil": 7, "infra": 6}
 
 
 def _bogota() -> timezone:
@@ -306,41 +308,71 @@ def extracto(texto: str, claves: tuple[list[str], list[str]] | None, limite: int
     return " … ".join(trozos[k][1] for k in sorted(elegidos))[:limite]
 
 
-def gather_sources(queries, search, fetch, settings, claves=None, grupos=None) -> list[dict]:
+def _buscar_lote(consultas, search, n):
+    """Resultados de cada consulta (en el orden de las consultas), buscándolas a la vez: eran el 40-50 % del tiempo."""
+    def una(q):
+        try:
+            return search(q, n) or []
+        except Exception:  # noqa: BLE001  (un buscador caído no debe tumbar la investigación)
+            return []
+
+    if len(consultas) <= 1:
+        return [una(q) for q in consultas]
+    with ThreadPoolExecutor(max_workers=len(consultas)) as pool:
+        return list(pool.map(una, consultas))
+
+
+LOTE_CONSULTAS = 3          # consultas que se lanzan a la vez; si ya alcanzan las fuentes, no se piden más
+
+
+def gather_sources(queries, search, fetch, settings, claves=None, grupos=None, *, excluir_urls=(),
+                   inicio_id: int = 0) -> list[dict]:
     """Busca, lee y numera las fuentes.
 
     `grupos` permite repartir el cupo de fuentes entre búsquedas distintas: [(consultas, cupo, excluir)].
     Así una búsqueda que devuelve muchos resultados (p. ej. los directorios de RUC) no deja sin espacio a
     la otra (quién es el dueño). Sin `grupos`, todas las consultas comparten `settings.max_sources`.
+
+    Las consultas salen en lotes en paralelo y las páginas se leen a la vez con un tope de tiempo
+    (`settings.lectura_max_s`): una página lenta ya no frena a las demás, se queda con su resumen del buscador.
+    `excluir_urls` e `inicio_id` permiten una segunda ronda que no repita páginas y siga la numeración (S9, S10…).
     """
     grupos = grupos or [(queries, settings.max_sources, ())]
-    hits, vistos, por_dominio = [], set(), {}
+    hits, vistos, por_dominio = [], set(excluir_urls), {}
     for consultas, cupo, excluir in grupos:
         tomados = 0
-        for q in consultas:
-            for h in search(q, settings.results_per_query) or []:
-                url = (h.get("url") or "").strip()
-                if not url or url in vistos:
-                    continue
-                dom = urlparse(url).netloc.lower()
-                if por_dominio.get(dom, 0) >= 2 or any(x in dom for x in excluir):
-                    continue
-                vistos.add(url)
-                por_dominio[dom] = por_dominio.get(dom, 0) + 1
-                hits.append(h)
-                tomados += 1
-                if tomados >= cupo:
-                    break
+        for ini in range(0, len(consultas), LOTE_CONSULTAS):
+            lote = consultas[ini:ini + LOTE_CONSULTAS]
+            for resultados in _buscar_lote(lote, search, settings.results_per_query):
+                for h in resultados:
+                    url = (h.get("url") or "").strip()
+                    if not url or url in vistos or tomados >= cupo:
+                        continue
+                    dom = urlparse(url).netloc.lower()
+                    if por_dominio.get(dom, 0) >= 2 or any(x in dom for x in excluir):
+                        continue
+                    vistos.add(url)
+                    por_dominio[dom] = por_dominio.get(dom, 0) + 1
+                    hits.append(h)
+                    tomados += 1
             if tomados >= cupo:
                 break
 
     def leer(h):
         return fetch(h["url"]) or h.get("snippet", "")
 
-    with ThreadPoolExecutor(max_workers=4) as pool:
-        textos = list(pool.map(leer, hits))
+    pool = ThreadPoolExecutor(max_workers=6)
+    futuros = [pool.submit(leer, h) for h in hits]
+    listos, _ = wait(futuros, timeout=getattr(settings, "lectura_max_s", 30))
+    pool.shutdown(wait=False, cancel_futures=True)       # los hilos que siguen leyendo terminan solos, sin frenarnos
+    textos = []
+    for h, f in zip(hits, futuros):
+        try:
+            textos.append(f.result() if f in listos else h.get("snippet", ""))
+        except Exception:  # noqa: BLE001
+            textos.append(h.get("snippet", ""))
     fuentes = []
-    for n, (h, t) in enumerate(zip(hits, textos), start=1):
+    for n, (h, t) in enumerate(zip(hits, textos), start=inicio_id + 1):
         t = extracto((t or "").strip(), claves, settings.page_chars)
         if t:
             fuentes.append({"id": f"S{n}", "url": h["url"], "title": h.get("title", ""), "text": t})
@@ -438,7 +470,7 @@ FUENTES:
 {_bloque_fuentes(fuentes)}"""
 
 
-def prompt_perfil(e: Empresa, fuentes: list[dict], pedidos: list[str]) -> str:
+def prompt_perfil(e: Empresa, fuentes: list[dict], pedidos: list[str], enfoque: str = "") -> str:
     lista = "\n".join(f"- {c}: {d}" for c, d in CAMPOS_PERFIL if c in pedidos)
     conocidos = "".join(f"\n- {k}: {v}" for k, v in _conocidos(e).items())
     ejemplo = ", ".join(f'"{c}": {{"valor": "", "fuente_id": "", "cita": ""}}' for c in pedidos[:2])
@@ -452,7 +484,7 @@ EMPRESA (como aparece en el plan comercial):
 
 CAMPOS A COMPLETAR (solo estos):
 {lista}
-
+{enfoque}
 REGLAS ESTRICTAS:
 - Usa SOLO información que aparezca en las FUENTES. No uses conocimiento previo.
 - Cada campo debe llevar "fuente_id" (por ejemplo "S3") y "cita": un fragmento corto (máx. 25 palabras)
@@ -642,6 +674,8 @@ def _row_perfil(e: Empresa, campos: dict, fuentes: dict, pedidos: list[str]) -> 
         d = campos.get(c) if isinstance(campos, dict) else None
         d = d if isinstance(d, dict) else {}
         valor = clean_value(d.get("valor"))
+        if c in ("matriz", "matriz_global") and valor != NO_ENCONTRADO and not nombre_empresa_valido(valor):
+            valor = NO_ENCONTRADO       # «accionistas nacionales», «varios»… no son una casa matriz
         if valor == NO_ENCONTRADO:
             if c not in EXTRA_PERFIL:
                 row[c] = NO_ENCONTRADO
@@ -705,6 +739,178 @@ def verificar_campos(ask, e: Empresa, row: dict, fuentes: dict, model_verify, sa
                 row[c] = NO_ENCONTRADO
             del det[c]
     return descartados, avisos, completa
+
+
+# --------------------------------------------------------------------------
+# Casa matriz directa: validación, segunda pasada enfocada y regla de «matriz propia»
+# --------------------------------------------------------------------------
+# La casa matriz directa deriva el grupo empresarial y la infraestructura: si falla, fallan los tres. Por eso, si la primera
+# pasada no la deja CONFIRMADA (o falta su identificación), hay una segunda con fuentes distintas: registros oficiales
+# (leídos con Firecrawl, ver core/search.py) y la web de la propia empresa.
+CAMPOS_MATRIZ = ("matriz", "pais_matriz", "tipo_id_matriz", "id_matriz", "anio_matriz",
+                 "matriz_global", "pais_matriz_global")
+_NO_ES_EMPRESA = {"accionista", "accionistas", "nacional", "nacionales", "extranjero", "extranjeros", "socio", "socios",
+                  "inversionista", "inversionistas", "privado", "privados", "persona", "personas", "natural", "naturales",
+                  "juridica", "juridicas", "varios", "varias", "otros", "otras", "mayoritario", "mayoritarios",
+                  "minoritario", "minoritarios", "publico", "accionario", "acciones", "accion", "de", "del", "la", "los",
+                  "las", "y", "e", "no", "aplica", "ninguno", "ninguna", "desconocido", "controlante", "controladora",
+                  "matriz", "casa", "grupo", "holding", "empresa", "empresas", "compania", "companias", "sociedad",
+                  "n", "a", "nd"}
+
+
+def nombre_empresa_valido(valor) -> bool:
+    """¿Parece el nombre de una empresa y no una frase genérica («accionistas nacionales», «varios»)?"""
+    t = set(norm(valor).split())
+    return bool(t) and not t <= _NO_ES_EMPRESA and any(ch.isalpha() for ch in str(valor))
+
+
+def _sin_resolver(row: dict, campo: str) -> bool:
+    d = row.get("_campos_detalle", {}).get(campo)
+    valor = d.get("valor") if (d and campo in EXTRA_PERFIL) else row.get(campo)
+    return not (d and d["veredicto"] == "confirmado" and valor not in ("", NO_ENCONTRADO, None))
+
+
+def necesita_refuerzo(e: Empresa, row: dict) -> bool:
+    """La casa matriz directa o su identificación quedaron sin confirmar (y no las escribió el usuario)."""
+    conocidos = _conocidos(e)
+    return any(c not in conocidos and _sin_resolver(row, c) for c in ("matriz", "id_matriz"))
+
+
+def queries_matriz(e: Empresa, row: dict) -> list[str]:
+    """Consultas de la segunda pasada: registros oficiales (guías de país), la web de la empresa y, si ya se sabe
+    quién es la casa matriz, su identificación."""
+    n = nombre_corto(e.nombre)
+    q = _de_guias("matriz", e)
+    if not _sin_resolver(row, "matriz"):
+        m = row["matriz"]
+        q += [f'"{m}" número identificación tributaria RUC NIT RUT {row.get("pais_matriz") or ""}'.strip(),
+              f'"{m}" razón social registro {e.pais}'.strip()]
+    else:
+        if e.id_num:
+            q.insert(0, f'"{e.id_num}" accionistas "{n}"')
+        q += [f'"{n}" casa matriz controladora grupo empresarial {e.pais}'.strip(),
+              f'"{n}" quiénes somos historia pertenece al grupo',
+              f'"{n}" socios accionistas composición accionaria {e.pais}'.strip()]
+    return _unicas(q)
+
+
+_ENFOQUE_MATRIZ = """
+ENFOQUE DE ESTA SEGUNDA PASADA: ya se buscó con otras fuentes y la casa matriz directa no quedó confirmada. Busca quién
+es el dueño inmediato de la empresa (accionista mayoritario, controlante, «subsidiaria de»). Da su razón social, país e
+identificación tributaria solo si aparecen junto a su nombre. Si las fuentes muestran que los accionistas son solo personas
+naturales o que no hay una empresa controlante, escribe "No encontrado". Nunca uses nombres genéricos como «accionistas
+nacionales» o «varios».
+"""
+
+
+_PROPIEDAD = re.compile(r"accionist|socios?\b|propietari|controlante|casa matriz|subsidiaria|filial de|pertenece a|"
+                        r"holding|participaci[oó]n accionaria|dueñ|adquiri|grupo empresarial", re.I)
+
+
+def habla_de_propiedad(texto: str) -> bool:
+    """¿El texto menciona quién es dueño o controla? Si ninguna fuente nueva lo hace, no vale la pena gastar dos llamadas
+    al modelo en una segunda pasada que no tiene de dónde sacar la casa matriz."""
+    return bool(_PROPIEDAD.search(texto or ""))
+
+
+def refuerzo_matriz(e: Empresa, row: dict, fmap: dict, *, search, fetch, ask, model_verify, settings,
+                    say=lambda m: None) -> tuple[list[dict], list[str], bool]:
+    """Segunda pasada enfocada en la casa matriz directa. Modifica `row` y `fmap`.
+
+    Devuelve (descartados, avisos, completa). Si Gemini falla aquí no se pierde la primera pasada: queda con lo que tenía.
+    """
+    conocidos = _conocidos(e)
+    pedidos = [c for c in CAMPOS_MATRIZ if c not in conocidos and _sin_resolver(row, c)]
+    if not pedidos:
+        return [], [], True
+    say("Casa matriz directa: segunda pasada con registros oficiales y la web de la empresa…")
+    qs = queries_matriz(e, row)
+    # Los directorios de RUC no dicen quién es el dueño (se excluyen) pero sí sirven para hallar un número de identificación.
+    excluir = _DIRECTORIOS if _sin_resolver(row, "matriz") else ()
+    cupo = max(4, settings.max_sources // 2)
+    buscar = getattr(search, "profundo", search)
+    nuevas = gather_sources(qs, buscar, fetch, settings, claves_para("perfil", e), [(qs, cupo, excluir)],
+                            excluir_urls={f["url"] for f in fmap.values()}, inicio_id=len(fmap))
+    if not nuevas:
+        return [], [], True
+    nuevas = [f for f in nuevas if habla_de_propiedad(f["text"])]
+    if not nuevas:
+        return [], [], True
+    fmap.update({f["id"]: f for f in nuevas})
+    say(f"Casa matriz directa: el modelo lee {len(nuevas)} fuentes nuevas…")
+    avisos: list[str] = []
+    try:
+        data = _ask_json(ask, prompt_perfil(e, nuevas, pedidos, _ENFOQUE_MATRIZ))
+        fila2 = _row_perfil(e, (data if isinstance(data, dict) else {}).get("campos", {}), fmap, pedidos)
+        descartados, av2, completa = verificar_campos(ask, e, fila2, fmap, model_verify, say)
+    except ValueError:
+        return [], ["Casa matriz: la segunda pasada no devolvió JSON válido."], False
+    except LLMError as exc:
+        return [], [f"Casa matriz: la segunda pasada no se pudo completar ({exc})"], False
+    avisos += av2
+    det = row["_campos_detalle"]
+    for c in pedidos:
+        nuevo = fila2["_campos_detalle"].get(c)
+        if nuevo is None:
+            continue
+        previo = det.get(c)
+        if nuevo["veredicto"] == "confirmado" or previo is None:
+            det[c] = nuevo
+            if c not in EXTRA_PERFIL:
+                row[c] = nuevo["valor"]
+    return descartados, avisos, completa
+
+
+def aplicar_matriz_propia(e: Empresa, row: dict) -> bool:
+    """Si tras las dos pasadas no hay una controlante distinta, la casa matriz es la propia empresa (así lo hace el
+    equipo en su Excel). Queda marcado «por revisar» para que no pase como dato confirmado."""
+    if "matriz" in _conocidos(e) or row.get("matriz") not in ("", NO_ENCONTRADO, None):
+        return False
+    razon = row.get("razon_social")
+    razon = e.nombre if razon in ("", NO_ENCONTRADO, None) else razon
+    row["matriz"] = razon
+    for campo, valor in (("pais_matriz", e.pais), ("tipo_id_matriz", row.get("tipo_id")),
+                         ("id_matriz", row.get("numero_id"))):
+        if row.get(campo) in ("", NO_ENCONTRADO, None) and valor not in ("", NO_ENCONTRADO, None):
+            row[campo] = valor
+    row["_campos_detalle"]["matriz"] = {
+        "valor": razon, "fuente_id": "", "cita": "", "url": "", "veredicto": "dudoso", "propia": True,
+        "motivo": "no se halló una controlante; se asume la propia empresa. Verificar la nómina de accionistas en EMIS o en la Superintendencia de Compañías"}
+    return True
+
+
+def matriz_por_confirmar(row: dict) -> bool:
+    """¿La casa matriz de esta fila es la propia empresa asumida por la herramienta y nadie la ha confirmado?"""
+    return bool(row.get("_campos_detalle", {}).get("matriz", {}).get("propia"))
+
+
+def matriz_de_persona(row: dict) -> bool:
+    """¿La casa matriz de esta fila la confirmó o la escribió una persona (EMIS, Superintendencia)?"""
+    return row.get("_campos_detalle", {}).get("matriz", {}).get("origen") == "persona"
+
+
+def confirmar_matriz_persona(row: dict, *, usuario: str, propia: bool, matriz: str = "", pais: str = "",
+                             id_tipo: str = "", id_num: str = "") -> None:
+    """Una persona confirma que la casa matriz es la propia empresa o escribe la real. Queda como dato confirmado
+    (origen «persona») y la fila se recalcula: sale de «por revisar» y se puede exportar."""
+    det = row["_campos_detalle"]
+    if propia:
+        razon = row.get("razon_social")
+        valor = row.get("nombre") if razon in ("", NO_ENCONTRADO, None) else razon
+        valor = valor or row.get("nombre", "")
+    else:
+        valor = " ".join(str(matriz or "").split())
+        if not valor:
+            raise ValueError("Falta el nombre de la casa matriz.")
+        row["pais_matriz"] = " ".join(str(pais or "").split()) or NO_ENCONTRADO
+        row["tipo_id_matriz"] = " ".join(str(id_tipo or "").split()) or NO_ENCONTRADO
+        row["id_matriz"] = " ".join(str(id_num or "").split()) or NO_ENCONTRADO
+        for c in ("pais_matriz", "tipo_id_matriz", "id_matriz"):
+            det.pop(c, None)                     # lo que dejó la búsqueda ya no vale: manda la persona
+    row["matriz"] = valor
+    det["matriz"] = {"valor": valor, "fuente_id": "", "cita": "", "url": "", "veredicto": "confirmado", "motivo": "",
+                     "origen": "persona", "confirmado_por": usuario, "propia_confirmada": bool(propia)}
+    _finalizar_perfil(row)
 
 
 def _finalizar_perfil(row: dict) -> None:
@@ -971,6 +1177,8 @@ def research_empresa(e: Empresa, *, bloque: str, llm, search, fetch, db, usuario
     usados: set = set()
     ask = make_ask(llm, meter, settings.model, usados)
     etiqueta = ETIQUETA[bloque]
+    # Una investigación gasta como mucho `firecrawl_por_bloque` créditos de Firecrawl (el tope mensual es de todo el equipo).
+    lector = fetch.limitado(settings.firecrawl_por_bloque) if hasattr(fetch, "limitado") else fetch
 
     try:
         with _guard(db, e, bloque, usuario, modelo_log, meter, t0):
@@ -997,7 +1205,7 @@ def research_empresa(e: Empresa, *, bloque: str, llm, search, fetch, db, usuario
                     grupos = [(queries_perfil(e), registro, ())]
                     if pedidos_matriz:          # cupo propio para encontrar al dueño
                         grupos.append((queries_propiedad(e), max(3, settings.max_sources - registro + 1), _DIRECTORIOS))
-                fuentes = gather_sources(QUERIES[bloque](e), search, fetch, settings, claves_para(bloque, e), grupos)
+                fuentes = gather_sources(QUERIES[bloque](e), search, lector, settings, claves_para(bloque, e), grupos)
                 pedidos = [c for c, _ in CAMPOS_PERFIL if c not in _conocidos(e)] if bloque == "perfil" else []
                 if not fuentes:
                     res.avisos.append(f"{etiqueta}: la búsqueda web no devolvió fuentes legibles.")
@@ -1021,6 +1229,15 @@ def research_empresa(e: Empresa, *, bloque: str, llm, search, fetch, db, usuario
                         fila = _row_perfil(e, data.get("campos", {}), fmap, pedidos)
                         res.descartadas, avisos, completa = verificar_campos(ask, e, fila, fmap, mv, say)
                         res.avisos += avisos
+                        if getattr(settings, "matriz_refuerzo", True) and necesita_refuerzo(e, fila):
+                            extra, av2, ok2 = refuerzo_matriz(e, fila, fmap, search=search, fetch=lector, ask=ask,
+                                                              model_verify=mv, settings=settings, say=say)
+                            res.descartadas += extra
+                            res.avisos += av2
+                            completa = completa and ok2
+                        if getattr(settings, "matriz_propia", True) and aplicar_matriz_propia(e, fila):
+                            res.notas.append("Casa matriz: no se halló una controlante distinta; se anotó la propia "
+                                             "empresa (por revisar en EMIS o la Superintendencia de Compañías).")
                         _finalizar_perfil(fila)
                         res.filas = [fila]
                     else:
@@ -1040,6 +1257,10 @@ def research_empresa(e: Empresa, *, bloque: str, llm, search, fetch, db, usuario
                 res.filas = [estampar(bloque, dict(r), e) for r in res.filas]
             res.empresa = e
             res.duracion_s = time.time() - t0
+            gastados = lector.firecrawl_gastados() if hasattr(lector, "firecrawl_gastados") else 0
+            if gastados:
+                res.notas.append(f"Firecrawl: {gastados} crédito{'s' if gastados != 1 else ''} en esta investigación "
+                                 "(sitios oficiales y páginas difíciles).")
             respaldo = sorted(m for m in usados if m and m not in (settings.model, mv))
             if respaldo:
                 res.notas.append(f"Respondió el modelo de respaldo ({', '.join(respaldo)}): el elegido estaba saturado o ya no existe. Si se repite, elige otro en Ajustes.")
