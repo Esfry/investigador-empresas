@@ -331,3 +331,44 @@ def test_la_matriz_propia_viene_apagada_por_defecto(ajustes):
     llm.segunda_encuentra = False
     fila = perfil(ajustes, llm).filas[0]
     assert fila["matriz"] != "Novacero S.A."
+
+
+# ---- tiempos: cortacircuito de DuckDuckGo y segunda pasada solo si hay de qué agarrarse
+def test_habla_de_propiedad():
+    from core.pipeline import habla_de_propiedad
+    assert habla_de_propiedad("La compañía es subsidiaria de Carulen S.A.")
+    assert habla_de_propiedad("Detalles de Accionistas 79,97%")
+    assert not habla_de_propiedad("Planta industrial en Lasso, Cotopaxi. Productos de acero.")
+    assert not habla_de_propiedad("")
+
+
+def test_el_cortacircuito_se_abre_tras_fallos_seguidos_y_se_cierra_con_un_exito():
+    from core.search import _Cortacircuito
+    c = _Cortacircuito(fallos_max=2, pausa_s=60)
+    assert not c.abierto()
+    c.fallo()
+    assert not c.abierto()
+    c.exito()
+    c.fallo()
+    assert not c.abierto()          # el éxito reinició la cuenta
+    c.fallo()
+    assert c.abierto()
+
+
+def test_la_segunda_pasada_no_llama_al_modelo_si_ninguna_fuente_nueva_habla_de_propiedad(ajustes):
+    class SoloFicha:
+        llamadas = 0
+
+        def __call__(self, *a, **k):
+            SoloFicha.llamadas += 1
+            raise AssertionError("no debía llamarse al modelo")
+
+    from core.pipeline import refuerzo_matriz
+    pagina = "Fábrica de acero. Productos, contacto y ubicación de plantas. " * 5
+    buscar = lambda q, n=6: [{"title": "Novacero", "url": "https://sitio-nuevo.com/p", "snippet": "Novacero acero"}]
+    buscar.profundo = buscar
+    fila = {"matriz": "No encontrado", "id_matriz": "No encontrado", "pais_matriz": "No encontrado",
+            "_campos_detalle": {}}
+    desc, avisos, completa = refuerzo_matriz(NOVACERO, fila, {}, search=buscar, fetch=lambda u: pagina,
+                                             ask=SoloFicha(), model_verify="m", settings=ajustes)
+    assert SoloFicha.llamadas == 0 and desc == [] and avisos == []

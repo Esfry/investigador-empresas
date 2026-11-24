@@ -47,8 +47,36 @@ SearchFn = Callable[[str, int], list]
 log = logging.getLogger(__name__)
 
 
+class _Cortacircuito:
+    """Si DuckDuckGo falla varias veces seguidas (límite de uso, red), se salta un rato en vez de gastar ~20 s en cada
+    consulta reintentando; los demás buscadores de la cadena responden de inmediato."""
+
+    def __init__(self, fallos_max: int = 2, pausa_s: float = 180.0):
+        self.fallos_max, self.pausa_s = fallos_max, pausa_s
+        self.fallos, self.hasta = 0, 0.0
+        self.lock = threading.Lock()
+
+    def abierto(self) -> bool:
+        with self.lock:
+            return time.time() < self.hasta
+
+    def fallo(self) -> None:
+        with self.lock:
+            self.fallos += 1
+            if self.fallos >= self.fallos_max:
+                self.hasta, self.fallos = time.time() + self.pausa_s, 0
+
+    def exito(self) -> None:
+        with self.lock:
+            self.fallos = 0
+
+
 def _ddgs() -> SearchFn:
+    corte = _Cortacircuito()
+
     def search(query: str, n: int = 6) -> list:
+        if corte.abierto():
+            return []
         try:
             from ddgs import DDGS
         except ImportError:  # nombre antiguo del paquete
@@ -56,13 +84,18 @@ def _ddgs() -> SearchFn:
 
         for intento in range(2):
             try:
-                raw = DDGS().text(query, max_results=n) or []
+                raw = DDGS(timeout=8).text(query, max_results=n) or []
+                corte.exito()
                 return [{"title": r.get("title", ""), "url": r.get("href", ""),
                          "snippet": r.get("body", "")} for r in raw if r.get("href")]
             except Exception:  # noqa: BLE001  (límite de DuckDuckGo, red, etc.)
-                time.sleep(2 + 3 * intento)
+                corte.fallo()
+                if corte.abierto():
+                    break
+                time.sleep(1)
         return []
 
+    search.cortacircuito = corte      # type: ignore[attr-defined]
     return search
 
 

@@ -803,6 +803,16 @@ nacionales» o «varios».
 """
 
 
+_PROPIEDAD = re.compile(r"accionist|socios?\b|propietari|controlante|casa matriz|subsidiaria|filial de|pertenece a|"
+                        r"holding|participaci[oó]n accionaria|dueñ|adquiri|grupo empresarial", re.I)
+
+
+def habla_de_propiedad(texto: str) -> bool:
+    """¿El texto menciona quién es dueño o controla? Si ninguna fuente nueva lo hace, no vale la pena gastar dos llamadas
+    al modelo en una segunda pasada que no tiene de dónde sacar la casa matriz."""
+    return bool(_PROPIEDAD.search(texto or ""))
+
+
 def refuerzo_matriz(e: Empresa, row: dict, fmap: dict, *, search, fetch, ask, model_verify, settings,
                     say=lambda m: None) -> tuple[list[dict], list[str], bool]:
     """Segunda pasada enfocada en la casa matriz directa. Modifica `row` y `fmap`.
@@ -821,6 +831,9 @@ def refuerzo_matriz(e: Empresa, row: dict, fmap: dict, *, search, fetch, ask, mo
     buscar = getattr(search, "profundo", search)
     nuevas = gather_sources(qs, buscar, fetch, settings, claves_para("perfil", e), [(qs, cupo, excluir)],
                             excluir_urls={f["url"] for f in fmap.values()}, inicio_id=len(fmap))
+    if not nuevas:
+        return [], [], True
+    nuevas = [f for f in nuevas if habla_de_propiedad(f["text"])]
     if not nuevas:
         return [], [], True
     fmap.update({f["id"]: f for f in nuevas})
