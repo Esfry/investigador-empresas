@@ -31,7 +31,9 @@ from core.export import filas_revision, to_csv_bytes, to_tsv, to_xlsx_bytes
 from core.fields import (CAMPOS, CAMPOS_BLOQUE, OBLIGATORIOS, ayuda, campos_para, ejemplo, encabezado, etiqueta,
                          matriz_es_clave)
 from core.llm import GeminiLLM, LLMError, list_models
-from core.pipeline import Empresa, fecha_de, parse_pasted_table
+from core.pipeline import (Empresa, confirmar_matriz_persona, fecha_de, matriz_de_persona, matriz_por_confirmar,
+                           parse_pasted_table)
+from core.util import norm
 from core.schemas import BLOQUES, HOJAS, LLM_KEYS_EMPRESA, LLM_KEYS_INFRA, LLM_KEYS_PERFIL, SUGERIDAS, Col
 from core.search import Presupuesto, make_fetch, make_search
 
@@ -113,6 +115,15 @@ class EmpresaIn(BaseModel):
     pais_matriz_global: str = Field(default="", max_length=80)
     id_tipo_matriz_global: str = Field(default="", max_length=30)
     id_matriz_global: str = Field(default="", max_length=40)
+
+
+class MatrizConfirmada(BaseModel):
+    empresa: str = Field(min_length=1, max_length=200)
+    propia: bool = False
+    matriz: str = Field(default="", max_length=200)
+    pais: str = Field(default="", max_length=80)
+    id_tipo: str = Field(default="", max_length=40)
+    id_num: str = Field(default="", max_length=60)
 
 
 class NuevoTrabajo(BaseModel):
@@ -454,6 +465,40 @@ def create_app(settings: Settings | None = None, *, db: DB | None = None, llm=No
             raise HTTPException(400, "Esa investigación no tiene empresas.")
         return {"id": lanzar(usuario, t["bloque"], empresas, datos.forzar)}
 
+    def exigir_matrices_confirmadas(t: dict) -> None:
+        """Un Perfilamiento con una casa matriz asumida («la propia empresa») no se exporta hasta que alguien la confirme."""
+        if t["bloque"] != "perfil":
+            return
+        faltan = [f.get("nombre") or r["empresa"].get("nombre", "") for r in t["resultados"]
+                  for f in r.get("filas", []) if matriz_por_confirmar(f)]
+        if faltan:
+            raise HTTPException(409, "Confirma la casa matriz (es la propia empresa u otra) antes de copiar o descargar: "
+                                + ", ".join(faltan[:5]) + ("…" if len(faltan) > 5 else "") + ".")
+
+    @app.post("/api/trabajos/{id_}/matriz")
+    def confirmar_matriz(id_: str, datos: MatrizConfirmada, usuario: str = Depends(usuario_actual)):
+        t = trabajo_de(id_)
+        if t["bloque"] != "perfil":
+            raise HTTPException(400, "Solo el Perfilamiento tiene casa matriz por confirmar.")
+        if t["estado"] in ACTIVOS:
+            raise HTTPException(409, "La investigación sigue en curso. Espera a que termine.")
+        objetivo = norm(datos.empresa)
+        cambiadas = 0
+        for r in t["resultados"]:
+            for f in r.get("filas", []):
+                if norm(f.get("nombre", "")) != objetivo or not (matriz_por_confirmar(f) or matriz_de_persona(f)):
+                    continue
+                try:
+                    confirmar_matriz_persona(f, usuario=usuario, propia=datos.propia, matriz=datos.matriz,
+                                             pais=datos.pais, id_tipo=datos.id_tipo, id_num=datos.id_num)
+                except ValueError as exc:
+                    raise HTTPException(400, str(exc)) from exc
+                cambiadas += 1
+        if not cambiadas:
+            raise HTTPException(404, "Esa empresa no tiene una casa matriz por confirmar en esta investigación.")
+        db.actualizar_trabajo(id_, resultados=t["resultados"])
+        return {"confirmadas": cambiadas}
+
     @app.get("/api/exportar")
     def exportar_varias(ids: str, dudosas: int = 1, ia: int = 1, usuario: str = Depends(usuario_actual)):
         """Un solo Excel con varias investigaciones: una hoja por investigación (Perfilamiento, Grupo,
@@ -465,6 +510,7 @@ def create_app(settings: Settings | None = None, *, db: DB | None = None, llm=No
         descartes: dict[str, list] = {b: [] for b in BLOQUES}
         for i in lista:
             t = trabajo_de(i)
+            exigir_matrices_confirmadas(t)
             por_bloque[t["bloque"]] += [x for r in t["resultados"] for x in r.get("filas", [])]
             descartes[t["bloque"]] += [d for r in t["resultados"] for d in r.get("descartadas", [])]
         hojas, revision = [], []
@@ -485,6 +531,7 @@ def create_app(settings: Settings | None = None, *, db: DB | None = None, llm=No
     def exportar(id_: str, formato: str = "xlsx", dudosas: int = 1, ia: int = 1, encabezados: int = 0,
                  usuario: str = Depends(usuario_actual)):
         t = trabajo_de(id_)
+        exigir_matrices_confirmadas(t)
         bloque = t["bloque"]
         columnas = cols(bloque)
         filas = [x for r in t["resultados"] for x in r.get("filas", [])]

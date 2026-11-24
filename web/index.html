@@ -438,6 +438,45 @@
           </div>
           <p class="resumen-uso" x-text="(vistaResultados === 'tabla' ? 'Haz clic en una fila para ver su evidencia. ' : '') + `${usoTrabajo.llamadas} llamadas a Gemini, ${miles(usoTrabajo.tokens)} tokens` + (desdeCache ? `; ${desdeCache} de ${trabajo.resultados.length} empresas salieron de lo guardado sin gastar cuota.` : '.')"></p>
 
+          <!-- Casa matriz asumida por el Perfilamiento: se confirma antes de copiar, descargar o seguir -->
+          <section class="conf-matriz" x-show="filasMatriz.length" aria-label="Confirmar casa matriz">
+            <h2>Confirma la casa matriz</h2>
+            <p class="chico muted" x-show="matrizSinConfirmar">No se halló una controlante en la web, así que se asumió que cada empresa marcada es su propia casa matriz.
+              Revísalo en EMIS o en la Superintendencia de Compañías (nómina de accionistas) y confirma, o escribe la real.
+              Hasta entonces no se puede copiar, descargar ni seguir con Grupo empresarial o Infraestructura.</p>
+            <p class="chico muted" x-show="!matrizSinConfirmar">Casa matriz confirmada. Ya puedes copiar, descargar o seguir con Grupo empresarial e Infraestructura.</p>
+            <template x-for="f in filasMatriz" :key="claveMatriz(f)">
+              <div class="conf-fila" :class="f._campos_detalle?.matriz?.propia ? '' : 'hecha'">
+                <div class="conf-quien"><b x-text="f.nombre"></b>
+                  <small class="muted" x-show="f._campos_detalle?.matriz?.propia">Casa matriz asumida: <span x-text="f.matriz"></span></small></div>
+                <!-- sin decidir -->
+                <div class="conf-acciones" x-show="f._campos_detalle?.matriz?.propia && !editandoMatriz(f)">
+                  <button type="button" class="btn" :disabled="guardandoMatriz" @click="confirmarPropia(f)">Sí, es ella misma</button>
+                  <button type="button" class="btn btn-plano" :disabled="guardandoMatriz" @click="abrirOtraMatriz(f)">Es otra</button>
+                </div>
+                <!-- ya confirmada por una persona -->
+                <div class="conf-hecha" x-show="matrizDePersona(f) && !editandoMatriz(f)">
+                  <span class="conf-ok" x-text="matrizDePersona(f)?.propia_confirmada ? 'Confirmada por ' + matrizDePersona(f).confirmado_por + ': es ella misma' : 'Casa matriz (' + matrizDePersona(f)?.confirmado_por + '): ' + f.matriz + ' · ' + f.pais_matriz"></span>
+                  <button type="button" class="btn btn-plano" :disabled="guardandoMatriz" @click="abrirOtraMatriz(f)">Cambiar</button>
+                </div>
+                <!-- escribe la real -->
+                <template x-if="editandoMatriz(f)"><div class="conf-otra">
+                  <label class="campo"><span>Casa matriz directa</span>
+                    <input type="text" x-model="editandoMatriz(f).matriz" placeholder="Razón social"></label>
+                  <label class="campo"><span>País</span>
+                    <input type="text" x-model="editandoMatriz(f).pais" placeholder="Ej. Uruguay"></label>
+                  <label class="campo"><span>Identificación <span class="opc">(opcional)</span></span>
+                    <input type="text" x-model="editandoMatriz(f).id_num" placeholder="RUT, NIT, RUC…"></label>
+                  <div class="conf-acciones">
+                    <button type="button" class="btn btn-tinta" :disabled="guardandoMatriz" @click="guardarOtraMatriz(f)">Guardar</button>
+                    <button type="button" class="btn btn-plano" @click="cancelarOtraMatriz(f)">Cancelar</button>
+                    <button type="button" class="btn btn-plano" x-show="!matrizDePersona(f)" :disabled="guardandoMatriz" @click="confirmarPropia(f)">Mejor, sí es ella misma</button>
+                  </div>
+                </div></template>
+              </div>
+            </template>
+          </section>
+
           <div class="exportar" x-show="filas.length">
             <div class="opciones">
               <label class="check"><input type="checkbox" x-model="exp.dudosas"> Incluir las filas por revisar</label>
@@ -445,49 +484,12 @@
               <label class="check"><input type="checkbox" x-model="exp.encabezados"> Encabezados al copiar</label>
             </div>
             <div class="botones">
-              <button class="btn btn-tinta" type="button" @click="copiar()" :disabled="copiando">
+              <button class="btn btn-tinta" type="button" @click="copiar()" :disabled="copiando" :class="matrizSinConfirmar ? 'bloqueado' : ''">
                 <svg aria-hidden="true"><use href="#i-copiar"/></svg><span x-text="copiando ? 'Copiando…' : 'Copiar para Excel'"></span></button>
-              <a class="btn" :href="urlExportar('xlsx')"><svg aria-hidden="true"><use href="#i-bajar"/></svg>Descargar Excel</a>
-              <a class="btn btn-plano" :href="urlExportar('csv')">CSV</a>
+              <a class="btn" :href="urlExportar('xlsx')" :class="matrizSinConfirmar ? 'bloqueado' : ''" @click="exigirMatriz($event)"><svg aria-hidden="true"><use href="#i-bajar"/></svg>Descargar Excel</a>
+              <a class="btn btn-plano" :href="urlExportar('csv')" :class="matrizSinConfirmar ? 'bloqueado' : ''" @click="exigirMatriz($event)">CSV</a>
             </div>
           </div>
-
-          <!-- Casa matriz asumida por el Perfilamiento: se confirma antes de seguir -->
-          <section class="conf-matriz" x-show="pendientesMatriz.length" aria-label="Confirmar casa matriz">
-            <h2>Confirma la casa matriz</h2>
-            <p class="chico muted">No se halló una controlante en la web, así que se asumió que cada empresa es su propia casa matriz.
-              Revísalo en EMIS o en la Superintendencia de Compañías (nómina de accionistas) y confirma, o escribe la real. Con esto se sigue a Grupo empresarial e Infraestructura.</p>
-            <template x-for="f in pendientesMatriz" :key="claveMatriz(f)">
-              <div class="conf-fila">
-                <div class="conf-quien"><b x-text="f.nombre"></b>
-                  <small class="muted">Casa matriz asumida: <span x-text="f.matriz"></span></small></div>
-                <!-- sin decidir -->
-                <div class="conf-acciones" x-show="!confirmacion(f)">
-                  <button type="button" class="btn" @click="confirmarPropia(f)">Sí, es ella misma</button>
-                  <button type="button" class="btn btn-plano" @click="abrirOtraMatriz(f)">Es otra</button>
-                </div>
-                <!-- escribe la real -->
-                <template x-if="confirmacion(f)?.editando"><div class="conf-otra">
-                  <label class="campo"><span>Casa matriz directa</span>
-                    <input type="text" x-model="confirmacion(f).matriz" placeholder="Razón social"></label>
-                  <label class="campo"><span>País</span>
-                    <input type="text" x-model="confirmacion(f).pais" placeholder="Ej. Uruguay"></label>
-                  <label class="campo"><span>Identificación <span class="opc">(opcional)</span></span>
-                    <input type="text" x-model="confirmacion(f).id_num" placeholder="RUT, NIT, RUC…"></label>
-                  <div class="conf-acciones">
-                    <button type="button" class="btn btn-tinta" @click="guardarOtraMatriz(f)">Guardar</button>
-                    <button type="button" class="btn btn-plano" @click="deshacerMatriz(f)">Cancelar</button>
-                  </div>
-                </div></template>
-                <!-- decidido -->
-                <div class="conf-hecha" x-show="matrizConfirmada(f)">
-                  <span class="conf-ok" x-text="matrizConfirmada(f)?.propia ? 'Confirmada: es ella misma' : ('Casa matriz: ' + (matrizConfirmada(f)?.matriz || '') + ' (' + (matrizConfirmada(f)?.pais || '') + ')')"></span>
-                  <button type="button" class="btn btn-plano" @click="deshacerMatriz(f)">Cambiar</button>
-                </div>
-              </div>
-            </template>
-            <p class="chico muted" x-show="matrizSinConfirmar">Faltan empresas por confirmar para poder seguir.</p>
-          </section>
 
           <section class="siguientes" x-show="siguientes.length" aria-label="Siguiente investigación">
             <h2>Seguir con</h2>

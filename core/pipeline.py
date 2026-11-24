@@ -879,6 +879,40 @@ def aplicar_matriz_propia(e: Empresa, row: dict) -> bool:
     return True
 
 
+def matriz_por_confirmar(row: dict) -> bool:
+    """¿La casa matriz de esta fila es la propia empresa asumida por la herramienta y nadie la ha confirmado?"""
+    return bool(row.get("_campos_detalle", {}).get("matriz", {}).get("propia"))
+
+
+def matriz_de_persona(row: dict) -> bool:
+    """¿La casa matriz de esta fila la confirmó o la escribió una persona (EMIS, Superintendencia)?"""
+    return row.get("_campos_detalle", {}).get("matriz", {}).get("origen") == "persona"
+
+
+def confirmar_matriz_persona(row: dict, *, usuario: str, propia: bool, matriz: str = "", pais: str = "",
+                             id_tipo: str = "", id_num: str = "") -> None:
+    """Una persona confirma que la casa matriz es la propia empresa o escribe la real. Queda como dato confirmado
+    (origen «persona») y la fila se recalcula: sale de «por revisar» y se puede exportar."""
+    det = row["_campos_detalle"]
+    if propia:
+        razon = row.get("razon_social")
+        valor = row.get("nombre") if razon in ("", NO_ENCONTRADO, None) else razon
+        valor = valor or row.get("nombre", "")
+    else:
+        valor = " ".join(str(matriz or "").split())
+        if not valor:
+            raise ValueError("Falta el nombre de la casa matriz.")
+        row["pais_matriz"] = " ".join(str(pais or "").split()) or NO_ENCONTRADO
+        row["tipo_id_matriz"] = " ".join(str(id_tipo or "").split()) or NO_ENCONTRADO
+        row["id_matriz"] = " ".join(str(id_num or "").split()) or NO_ENCONTRADO
+        for c in ("pais_matriz", "tipo_id_matriz", "id_matriz"):
+            det.pop(c, None)                     # lo que dejó la búsqueda ya no vale: manda la persona
+    row["matriz"] = valor
+    det["matriz"] = {"valor": valor, "fuente_id": "", "cita": "", "url": "", "veredicto": "confirmado", "motivo": "",
+                     "origen": "persona", "confirmado_por": usuario, "propia_confirmada": bool(propia)}
+    _finalizar_perfil(row)
+
+
 def _finalizar_perfil(row: dict) -> None:
     det = row["_campos_detalle"]
     pedidos = row.get("_pedidos", [])
